@@ -113,7 +113,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffc069;outline-offse
 .confirm span{flex:1;min-width:140px}
 .confirm button{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.065);color:#eeeef3;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer}
 .confirm .allow-btn{background:#ff7f50;border-color:#ff956b;color:#1d1310}
-.footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:11px 17px 16px 19px;min-height:27px;color:#8e92a1;font-size:11px;letter-spacing:-.004em}
+.footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:11px 17px 10px 19px;min-height:27px;color:#8e92a1;font-size:11px;letter-spacing:-.004em}
 .trust{display:flex;align-items:center;gap:7px;min-width:0}
 .trust svg{width:14px;height:14px;flex:none;color:#e8a368;opacity:.9}
 .switch{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:#8e92a1;font:inherit;font-size:10.5px;font-weight:520;letter-spacing:.005em;cursor:pointer;padding:3px 0 3px 4px;white-space:nowrap}
@@ -121,6 +121,25 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffc069;outline-offse
 .switch-knob{position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#aeb1bd;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .22s cubic-bezier(.2,.8,.25,1),background .2s}
 .auto-toggle[data-on=true] .switch-track{background:#ff7048;border-color:#ff906d;box-shadow:0 0 13px rgba(255,105,69,.28)}
 .auto-toggle[data-on=true] .switch-knob{transform:translateX(12px);background:#fff8f4}
+/* Recent token use: a quiet warm ledger beneath the controls. */
+.usage-meter{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 16px 14px;padding:8px 13px 8px 10px;min-height:46px;border-radius:13px;background:linear-gradient(108deg,rgba(255,128,78,.095) 0%,rgba(255,153,95,.052) 40%,rgba(255,255,255,.034) 100%);border:1px solid rgba(255,152,110,.15);box-shadow:inset 0 1px 0 rgba(255,255,255,.035);overflow:hidden}
+.usage-meter::before{content:"";position:absolute;right:-18px;top:-32px;width:116px;height:96px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,137,82,.14),rgba(255,137,82,0));pointer-events:none}
+.usage-lead{display:flex;align-items:center;gap:10px;min-width:0}
+.usage-icon{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:9px;color:#ffb28c;background:linear-gradient(145deg,rgba(255,140,90,.17),rgba(255,111,76,.065));border:1px solid rgba(255,160,117,.17);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.usage-icon svg{width:15px;height:15px}
+.usage-copy{display:block;min-width:0}
+.usage-label{display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:680;line-height:1.25;letter-spacing:.105em;color:#dab09c;white-space:nowrap}
+.usage-label::before{content:"";width:4px;height:4px;border-radius:50%;background:#ff9b70;box-shadow:0 0 7px rgba(255,130,87,.56);transition:background .2s,box-shadow .2s}
+.usage-hint{display:block;margin-top:2px;font-size:10px;font-weight:440;line-height:1.3;letter-spacing:-.004em;color:#8e93a4;white-space:nowrap}
+.usage-figure{position:relative;display:flex;align-items:baseline;gap:5px;flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.usage-count{font-size:20px;font-weight:660;line-height:1;letter-spacing:-.038em;color:#ffd1b3;text-shadow:0 0 20px rgba(255,160,108,.13);transition:color .2s}
+.usage-unit{font-size:9.5px;font-weight:540;line-height:1;letter-spacing:.012em;color:#a7918e}
+.usage-meter[data-state=zero] .usage-count{color:#d7b7a6}
+.usage-meter[data-state=offline]{background:linear-gradient(105deg,rgba(255,255,255,.035),rgba(255,255,255,.024));border-color:rgba(255,255,255,.07)}
+.usage-meter[data-state=offline] .usage-icon{color:#868b9b;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.07);box-shadow:none}
+.usage-meter[data-state=offline] .usage-label{color:#9296a6}
+.usage-meter[data-state=offline] .usage-label::before{background:#74798a;box-shadow:none}
+.usage-meter[data-state=offline] .usage-count{color:#989cab;text-shadow:none}
 .settings{position:absolute;inset:0;z-index:4;padding:21px 20px 19px;background:linear-gradient(155deg,rgba(39,41,54,.985),rgba(22,24,34,.992));display:flex;flex-direction:column;animation:sheetIn .24s ease both}
 @keyframes sheetIn{from{opacity:0;transform:translateY(9px) scale(.985)}}
 .settings-head{display:flex;align-items:center;gap:11px;margin-bottom:18px}
@@ -294,6 +313,14 @@ html.native .app.show-settings{min-height:540px}
     </button>
   </footer>
 
+  <section class="usage-meter" id="usageMeter" data-state="offline" aria-label="Recent token use" title="Waiting for token totals from the local bridge.">
+    <div class="usage-lead">
+      <span class="usage-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6.1" rx="6.5" ry="2.9"/><path d="M5.5 6.1v5.1c0 1.6 2.9 2.9 6.5 2.9s6.5-1.3 6.5-2.9V6.1"/><path d="M5.5 11.2V16c0 1.6 2.9 2.9 6.5 2.9s6.5-1.3 6.5-2.9v-4.8"/></svg></span>
+      <span class="usage-copy"><span class="usage-label">TOKENS · RECENT USE</span><span class="usage-hint" id="usageHint">Local token meter is offline.</span></span>
+    </div>
+    <div class="usage-figure"><span class="usage-count" id="usageCount" aria-live="polite" aria-atomic="true">—</span><span class="usage-unit">tokens</span></div>
+  </section>
+
   <section class="settings" id="settings" hidden aria-label="Safety and voice settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="settings-head">
       <button class="back-btn" id="settingsClose" type="button" aria-label="Back to Freefall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
@@ -339,6 +366,7 @@ html.native .app.show-settings{min-height:540px}
   var autoToggle = $('autoToggle'), settingsAuto = $('settingsAuto'), gearBtn = gear;
   var voiceMsg = $('voiceMsg'), voiceHelp = $('voiceHelp'), voiceBadge = $('voiceBadge'), trustWords = $('trustWords');
   var micBtn = mic;
+  var usageEl = $('usageMeter'), usageCount = $('usageCount'), usageHint = $('usageHint');
   var backend = null, current = null, lastVoiceSeq = 0, lastStepSig = '', lastStatus = '', lastHeight = 0;
   var labels = { idle: 'Ready', working: 'Working', waiting: 'Waiting for you', done: 'Done', paused: 'Paused', error: 'Needs attention', listening: 'Listening', transcribing: 'Transcribing' };
   var descriptions = {
@@ -359,6 +387,31 @@ html.native .app.show-settings{min-height:540px}
     catch (err) { if (cb) cb(false); }
   }
   function setStatus(text) { if (text !== lastStatus) { statusEl.textContent = text; lastStatus = text; } }
+  function formatCount(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function wholeCount(value) { return Number.isSafeInteger(value) && value >= 0 ? value : null; }
+  function renderUsage(raw) {
+    var u = raw && typeof raw === 'object' ? raw : null;
+    var counts = u && u.available === true ? ['total_tokens', 'prompt_tokens', 'completion_tokens', 'cached_tokens', 'reasoning_tokens', 'requests'].map(function (key) { return wholeCount(u[key]); }) : [];
+    if (!counts.length || counts.some(function (value) { return value === null; })) {
+      usageEl.dataset.state = 'offline';
+      usageCount.textContent = '—';
+      usageHint.textContent = 'Local token meter is offline.';
+      usageEl.title = 'Waiting for token totals from the local OpenCode Go bridge on this PC.';
+      usageEl.setAttribute('aria-label', 'Recent token use unavailable: local token meter is offline.');
+      return;
+    }
+    var total = counts[0], input = counts[1], output = counts[2], cached = counts[3], reasoning = counts[4], calls = counts[5];
+    usageEl.dataset.state = total > 0 ? 'counting' : 'zero';
+    usageCount.textContent = formatCount(total);
+    usageHint.textContent = 'Clears after 30 min without usage.';
+    var title = 'Recent model usage: ' + formatCount(total) + ' tokens from ' + formatCount(calls) + (calls === 1 ? ' request.' : ' requests.');
+    if (total > 0) title += ' Input ' + formatCount(input) + ' (including ' + formatCount(cached) + ' cached), output ' + formatCount(output) + ' (including ' + formatCount(reasoning) + ' reasoning).';
+    var remaining = wholeCount(u.expires_in_seconds);
+    if (total > 0 && remaining !== null && remaining > 0) title += ' Clears in about ' + Math.ceil(remaining / 60) + ' min without another model response.';
+    title += ' Totals reset 30 minutes after the last model response; the bridge forgets them after that idle time.';
+    usageEl.title = title;
+    usageEl.setAttribute('aria-label', 'Recent token use: ' + formatCount(total) + ' tokens. Clears after 30 minutes without usage.');
+  }
   function submitText() {
     var text = input.value.trim();
     if (!text || input.disabled || !backend) return;
@@ -423,6 +476,7 @@ html.native .app.show-settings{min-height:540px}
     autoToggle.title = s.mode === 'drive' ? 'Auto may approve a first ordinary low-risk click, and one Enter in Chrome or Edge’s address bar' : 'Auto is available in Drive mode';
     var tw = s.mode === 'dry-run' ? 'Preview only · nothing is clicked or typed' : s.mode === 'ask' ? 'Gated actions stop for your OK' : autoOn ? 'Auto: routine clicks · browser Enter' : 'Every gated action waits for your OK';
     if (trustWords.textContent !== tw) trustWords.textContent = tw;
+    renderUsage(s.usage);
 
     // Task card.
     var idle = s.phase === 'idle';

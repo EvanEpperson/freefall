@@ -30,6 +30,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QVBoxLayout,
 from ember_glass import __version__
 from ember_glass.foreground import ForegroundTracker
 from ember_glass.runner import EmberRunner
+from ember_glass.usage import UsageClient
 from ember_glass.voice import VoiceController
 
 log = logging.getLogger("ember_glass.app")
@@ -137,6 +138,8 @@ class EmberController(QObject):
         self._hot_started = 0.0
         self._hot_enabled = bool(hotkeys and sys.platform == "win32")
         self._tick_no = 0
+        self.usage_client = UsageClient()
+        self._usage = self.usage_client.read()
         self.voice = VoiceController("base.en")
         # The last other app the person had in front. Live key/text input is
         # sent back there after Ember is used to ask or listen.
@@ -150,6 +153,10 @@ class EmberController(QObject):
         self._timer.setInterval(50)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
+        self._usage_timer = QTimer(self)
+        self._usage_timer.setInterval(750)
+        self._usage_timer.timeout.connect(self._poll_usage)
+        self._usage_timer.start()
 
     def _runner_change(self) -> None:
         if not self._closed:
@@ -175,8 +182,18 @@ class EmberController(QObject):
     def snapshot(self) -> dict:
         snap = self.runner.snapshot()
         snap["voice"] = self.voice.state()
+        snap["usage"] = dict(self._usage)
         snap["version"] = __version__
         return snap
+
+    def _poll_usage(self) -> None:
+        """Pick up completed model calls and the bridge's idle reset."""
+        if self._closed:
+            return
+        usage = self.usage_client.read()
+        if usage != self._usage:
+            self._usage = usage
+            self.push_state()
 
     @Slot()
     def push_state(self) -> None:
@@ -283,6 +300,7 @@ class EmberController(QObject):
             return
         self._closed = True
         self._timer.stop()
+        self._usage_timer.stop()
         self.voice.shutdown()
         self.runner.close()
 
