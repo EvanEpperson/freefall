@@ -24,10 +24,19 @@ if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
 # The approval layer imports the fork's own safety gate, so set up src first.
-from .approval import EmberSafetyGate, click_target_identity, routine_click_allowed  # noqa: E402
+from .approval import EmberSafetyGate, click_target_identity, is_return_press, routine_click_allowed, routine_navigation_allowed  # noqa: E402
 
 MODES = ("dry-run", "ask", "drive")
 MAX_AUTO_CLICKS_PER_TASK = 6
+# Navigation changes the active page. Auto may send one address-bar Enter per
+# task; a reload, retry or second destination is the person's decision.
+MAX_AUTO_BROWSER_ENTERS_PER_TASK = 1
+# The planner reports these too, but they neither act on the desktop nor read
+# its result. Keep bookkeeping and commentary out of the activity timeline.
+_NON_ACTION_VERBS = frozenset({"wait", "task", "note", "say", "answer", "el_answer", "inspect"})
+# These commands send keys/text to whichever window has focus. After a manual
+# approval, do not release one unless the person's previous app is foreground.
+_FOCUS_REQUIRED_VERBS = frozenset({"press", "hold", "release", "type", "paste", "el_type", "hotkey", "key", "keypress", "chord"})
 
 
 @dataclass
@@ -113,11 +122,32 @@ def click_question(cmd: Any, verdict: Any, fallback: str, code: str) -> tuple[st
     return fallback, verdict.reason
 
 
+def navigation_question(verdict: Any, fallback: str, code: str) -> tuple[str, str]:
+    """Explain why an address-bar Enter is waiting for the person."""
+    if code == "budget":
+        return (
+            "Press Return in the browser address bar",
+            "Auto already used its one address-bar Enter for this task. Reloading or navigating again needs your OK.",
+        )
+    if code == "focus":
+        return (
+            "Press Return in the browser address bar",
+            "Ember couldn’t bring your browser back to the front. Click it once, then try again.",
+        )
+    if code == "unverified":
+        return (
+            "Press Return in the browser address bar",
+            "Auto could only OK Enter in Chrome or Edge’s focused address bar. This Return needs your OK.",
+        )
+    return fallback, verdict.reason
+
+
 class EmberRunner:
     """Owns a dedicated asyncio loop; Qt talks to it through thread-safe calls."""
 
-    def __init__(self, on_change: Callable[[], None]):
+    def __init__(self, on_change: Callable[[], None], focus_target: Callable[[], bool] | None = None):
         self._on_change = on_change
+        self._focus_target = focus_target
         self._lock = threading.RLock()
         self._mode = "dry-run"
         self._auto = True
@@ -133,6 +163,7 @@ class EmberRunner:
         self._confirm_entries: dict[str, tuple[asyncio.Future, Any, Any]] = {}
         self._auto_click_targets: set[Any] = set()
         self._auto_click_count = 0
+        self._auto_enter_count = 0
         self._task: asyncio.Task | None = None
         self._brain: Any = None
         self._killswitch: Any = None
@@ -241,6 +272,37 @@ class EmberRunner:
         )
         return "approved"
 
+    def _restore_focus_for_input(self) -> bool:
+        """Bring back the person's previous app before posting keys or text."""
+        callback = self._focus_target
+        if callback is None:
+            return True  # isolated unit test without a desktop
+        try:
+            return bool(callback())
+        except Exception:
+            log.exception("could not restore input focus")
+            return False
+
+    def _claim_auto_navigation(self, cmd: Any, verdict: Any) -> str:
+        """Auto answers one address-bar Enter per task, only with native omnibox proof."""
+        plain_return = is_return_press(cmd)
+        if plain_return and self._mode == "drive" and self._auto:
+            # Once Auto has navigated, never approve another plain Return in this
+            # task, even when the address bar is no longer the focused control.
+            if self._auto_enter_count >= MAX_AUTO_BROWSER_ENTERS_PER_TASK:
+                log.info("auto withheld browser return: navigation budget reached")
+                return "budget"
+        evidence = getattr(verdict, "ember_navigation_evidence", None)
+        if not routine_navigation_allowed(cmd, verdict, evidence, auto=self._auto, mode=self._mode):
+            return "unverified" if plain_return and evidence is None else "policy"
+        if not self._restore_focus_for_input():
+            log.info("auto withheld browser return: previous window is not in foreground")
+            return "focus"
+        self._auto_enter_count += 1
+        verdict.ember_auto = True
+        log.info("auto approved browser address enter risk=%s browser=%s number=%s", getattr(verdict, "risk", None), evidence.get("browser"), self._auto_enter_count)
+        return "approved"
+
     def start(self, text: str) -> bool:
         text = " ".join((text or "").split())
         if not text:
@@ -262,6 +324,7 @@ class EmberRunner:
             self._confirm_entries.clear()
             self._auto_click_targets.clear()
             self._auto_click_count = 0
+            self._auto_enter_count = 0
         self._changed()
         self._future = self.submit(self._run(text))
         return True
@@ -300,7 +363,7 @@ class EmberRunner:
                 elif kind == "action":
                     verb = str(event.get("verb") or "")
                     raw = str(event.get("raw") or "")
-                    if verb == "wait":
+                    if verb in _NON_ACTION_VERBS:
                         return
                     self._without_thinking()
                     label = "Checked the result" if verb == "done" else friendly_step(raw)
@@ -388,7 +451,13 @@ class EmberRunner:
                 decision = self._claim_auto_click(cmd, verdict)
                 if decision == "approved":
                     return True
-                summary, reason = click_question(cmd, verdict, described, decision)
+                nav_decision = self._claim_auto_navigation(cmd, verdict)
+                if nav_decision == "approved":
+                    return True
+                if nav_decision in ("budget", "focus", "unverified") and is_return_press(cmd):
+                    summary, reason = navigation_question(verdict, described, nav_decision)
+                else:
+                    summary, reason = click_question(cmd, verdict, described, decision)
                 if decision in ("repeat", "budget", "unidentified"):
                     log.info("auto withheld code=%s verb=%s approved_so_far=%s", decision, cmd.verb, self._auto_click_count)
                 cid = uuid.uuid4().hex[:10]
@@ -605,8 +674,12 @@ class EmberRunner:
         entry = self._confirm_entries.get(cid)
         if not entry:
             return
-        fut, _cmd, _v = entry
+        fut, cmd, _v = entry
         if not fut.done():
+            if allow and getattr(cmd, "verb", "") in _FOCUS_REQUIRED_VERBS and not self._restore_focus_for_input():
+                # Never send the person's approved keystrokes into Ember itself.
+                log.warning("approved input withheld: previous window could not be restored verb=%s", cmd.verb)
+                allow = False
             fut.set_result(allow)
 
     def _auto_release_pending(self) -> None:

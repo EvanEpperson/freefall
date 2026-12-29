@@ -289,7 +289,7 @@ html.native .app.show-settings{min-height:540px}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l7.3 2.8v5.5c0 4.4-2.9 7.7-7.3 9.3-4.4-1.6-7.3-4.9-7.3-9.3V6L12 3.2Z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg>
       <span class="trust-words" id="trustWords">Preview only · nothing is clicked or typed</span>
     </div>
-    <button class="switch auto-toggle" id="autoToggle" type="button" role="switch" aria-checked="true" aria-label="Auto-approve routine clicks in Drive" title="Auto is available in Drive mode" disabled>
+    <button class="switch auto-toggle" id="autoToggle" type="button" role="switch" aria-checked="true" aria-label="Auto-approve routine actions in Drive" title="Auto is available in Drive mode" disabled>
       <span class="switch-label">Auto</span><span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
     </button>
   </footer>
@@ -301,11 +301,11 @@ html.native .app.show-settings{min-height:540px}
     </div>
     <div class="setting-list">
       <div class="setting-row">
-        <div><div class="setting-title">Auto-approve routine clicks</div><div class="setting-help">In Drive, Auto may OK the first click on a named, low-risk control. Up to six clicks per task; repeats always ask you.</div></div>
-        <button class="switch auto-toggle" id="settingsAuto" type="button" role="switch" aria-checked="true" aria-label="Auto-approve routine clicks"><span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span></button>
+        <div><div class="setting-title">Auto-approve routine actions</div><div class="setting-help">In Drive, Auto may OK a first click on a named, low-risk control, or one Enter in Chrome or Edge’s address bar. Up to six clicks per task; repeats need you.</div></div>
+        <button class="switch auto-toggle" id="settingsAuto" type="button" role="switch" aria-checked="true" aria-label="Auto-approve routine actions"><span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span></button>
       </div>
       <div class="setting-row quiet">
-        <div><div class="setting-title">Sensitive actions stay manual</div><div class="setting-help">Payments, messages, deleting, credentials and anything Auto can’t approve reach you.</div></div>
+        <div><div class="setting-title">Sensitive actions stay manual</div><div class="setting-help">Payments, messages, deleting and passwords are never Auto’s call. Other steps follow Freefall’s own gate.</div></div>
         <span class="locked-pill">Locked on</span>
       </div>
       <div class="setting-row quiet">
@@ -316,10 +316,10 @@ html.native .app.show-settings{min-height:540px}
     <div class="settings-bottom">
       <div class="safety-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.2" y="10.2" width="13.6" height="10" rx="2.4"/><path d="M8.3 10.2V7.7a3.7 3.7 0 0 1 7.4 0v2.5M12 14.4v2"/></svg>
-        <span><b>Routine, not reckless.</b>Auto may answer a first click on a named, low-risk control in Drive, up to six per task. Repeats always ask you. Typing, shortcuts, sending, paying, deleting and uncertain targets never get Auto’s OK.</span>
+        <span><b>Routine, not reckless.</b>Auto may answer a first click on a named, low-risk control in Drive, up to six per task, or one Enter in Chrome or Edge’s address bar. Repeats need you. Auto never approves payments, messages, deleting or password entry.</span>
       </div>
       <div class="settings-foot">
-        <span class="preview-note">AUDIO STAYS ON THIS PC · AUTO ONLY COVERS ROUTINE CLICKS</span>
+        <span class="preview-note">AUDIO STAYS ON THIS PC · AUTO COVERS CLICKS + BROWSER ENTER</span>
         <button class="quit-btn" id="quitBtn" type="button" title="Stop Ember Glass and its local brain">Quit</button>
       </div>
     </div>
@@ -344,7 +344,7 @@ html.native .app.show-settings{min-height:540px}
   var descriptions = {
     'dry-run': 'Preview only. Plans every step without clicking or typing.',
     'ask': 'Works on your desktop. Every gated action waits for your OK.',
-  'driveOn': 'Works on your desktop. Auto may OK the first low-risk click on a control; repeats and other actions use the safety gate.',
+  'driveOn': 'Works on your desktop. Auto may OK a first low-risk click or one Enter in the browser address bar; repeats and other steps use the safety gate.',
     'driveOff': 'Works on your desktop. Every gated action waits for your OK.'
   };
   var CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 6.2l2.3 2.3 4.9-5"/></svg>';
@@ -420,8 +420,8 @@ html.native .app.show-settings{min-height:540px}
     autoToggle.dataset.on = String(autoOn); settingsAuto.dataset.on = String(autoOn);
     autoToggle.setAttribute('aria-checked', String(autoOn)); settingsAuto.setAttribute('aria-checked', String(autoOn));
     autoToggle.disabled = s.mode !== 'drive' || voiceBusy;
-    autoToggle.title = s.mode === 'drive' ? 'Auto may approve a first ordinary low-risk click on each control' : 'Auto is available in Drive mode';
-    var tw = s.mode === 'dry-run' ? 'Preview only · nothing is clicked or typed' : s.mode === 'ask' ? 'Gated actions stop for your OK' : autoOn ? 'Auto: routine clicks can proceed' : 'Every gated action waits for your OK';
+    autoToggle.title = s.mode === 'drive' ? 'Auto may approve a first ordinary low-risk click, and one Enter in Chrome or Edge’s address bar' : 'Auto is available in Drive mode';
+    var tw = s.mode === 'dry-run' ? 'Preview only · nothing is clicked or typed' : s.mode === 'ask' ? 'Gated actions stop for your OK' : autoOn ? 'Auto: routine clicks · browser Enter' : 'Every gated action waits for your OK';
     if (trustWords.textContent !== tw) trustWords.textContent = tw;
 
     // Task card.

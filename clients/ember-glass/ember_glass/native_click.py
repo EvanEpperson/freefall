@@ -132,3 +132,100 @@ def target_record(cmd: Any, frame: Any) -> dict[str, Any] | None:
         return target
     except Exception:  # COM errors, missing generated interfaces, denied access
         return None
+
+# Windows UI Automation control type for an edit field. The focused browser
+# address bar is a native edit inside Chromium's toolbar, never page content.
+_UIA_EDIT = 50004
+_UIA_DOCUMENT = 50030
+_UIA_WINDOW = 50032
+_OMNIBOX_CLASS = "OmniboxViewViews"
+_ADDRESS_BAR_BROWSERS = frozenset({"chrome.exe", "msedge.exe", "brave.exe", "chromium.exe"})
+
+
+def _process_name(pid: int) -> str:
+    """Executable basename for a process id, or empty when unavailable."""
+    if sys.platform != "win32" or pid <= 0:
+        return ""
+    kernel32 = ctypes.windll.kernel32
+    kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.QueryFullProcessImageNameW.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_ulong)]
+    kernel32.QueryFullProcessImageNameW.restype = ctypes.c_int
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    kernel32.CloseHandle.restype = ctypes.c_int
+    handle = kernel32.OpenProcess(0x1000, 0, int(pid))  # QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(1024)
+        size = ctypes.c_ulong(len(buf))
+        if not kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+            return ""
+        return os.path.basename(buf.value).casefold()
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _focused_address_bar() -> tuple[Any, dict[str, Any]] | None:
+    """The focused native omnibox element and its proof, when both are valid.
+
+    The names and classes here are read from the actual native toolbar, not a
+    web page. Web inputs live under a Document control; the omnibox is an Edit
+    inside LocationBarView/ToolbarView, owned by a supported browser binary.
+    Anything unexpected, unreadable, password-like, or outside those toolbars
+    returns None. The element is retained only to restore the user's existing
+    caret after Ember borrowed the foreground; it is never a click target.
+    """
+    if sys.platform != "win32":
+        return None
+    try:
+        got = _automation()
+        if got is None:
+            return None
+        _module, uia = got
+        element = uia.GetFocusedElement()
+        if not element:
+            return None
+        pid = int(element.CurrentProcessId)
+        if pid == os.getpid():
+            return None
+        if int(element.CurrentControlType) != _UIA_EDIT:
+            return None
+        if not bool(element.CurrentIsEnabled) or bool(element.CurrentIsOffscreen) or bool(element.CurrentIsPassword):
+            return None
+        if _clean(element.CurrentClassName, 100) != _OMNIBOX_CLASS or _clean(element.CurrentName, 100) != "Address and search bar":
+            return None
+        walker = uia.RawViewWalker
+        parent = walker.GetParentElement(element)
+        classes: list[str] = []
+        frame_hwnd = 0
+        for _depth in range(12):
+            if not parent:
+                return None
+            if int(parent.CurrentProcessId) != pid:
+                return None
+            control_type = int(parent.CurrentControlType)
+            cls = _clean(parent.CurrentClassName, 100)
+            if cls.startswith("Qt") or control_type == _UIA_DOCUMENT:
+                return None  # page content, or Ember's own shell: never Auto
+            classes.append(cls)
+            if control_type == _UIA_WINDOW:
+                frame_hwnd = int(parent.CurrentNativeWindowHandle or 0)
+                break
+            parent = walker.GetParentElement(parent)
+        else:
+            return None
+        if not frame_hwnd or not classes or classes[0] != "LocationBarView" or "ToolbarView" not in classes or classes[-1] != "Chrome_WidgetWin_1":
+            return None
+        browser = _process_name(pid)
+        if browser not in _ADDRESS_BAR_BROWSERS:
+            return None
+        return element, {"role": "address_bar", "container": classes[0], "toolbar": "ToolbarView", "frame": classes[-1], "browser": browser}
+    except Exception:
+        return None
+
+
+def address_bar_record() -> dict[str, Any] | None:
+    """Native proof that Windows focus is in a Chromium browser address bar."""
+    got = _focused_address_bar()
+    return got[1] if got is not None else None

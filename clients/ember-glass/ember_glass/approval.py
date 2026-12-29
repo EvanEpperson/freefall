@@ -1,11 +1,11 @@
-"""Ember Glass click approval layer.
+"""Ember Glass approval layer: routine clicks and browser address-bar Enter.
 
 Freefall SafetyGate already allows many low-risk commands without a prompt.
-When a task runs on the desktop, Ember Glass adds a click checkpoint so a
-person can choose between reviewing each click and letting Auto answer the
-ordinary ones. This is a subclass of the real gate: its deny rules, forced
-confirmations and safety scoring all run first. Ember never turns a deny or
-an upstream confirmation into an approval.
+When a task runs on the desktop, Ember adds a checkpoint on clicks so Auto can
+answer ordinary ones. It also may answer the forced Enter prompt, but only
+when Windows UI Automation proves focus is in a supported browser's native
+address bar. Every other forced confirmation still reaches the person. The
+real gate runs first; a deny is never turned into an approval.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from typing import Any
 from freefall.commands import element_dialog, element_names, element_role
 from freefall.safety.gate import SafetyGate
 
+from .native_click import address_bar_record as _native_address_bar_record
 from .native_click import target_record as _native_target_record
 
 log = logging.getLogger("ember_glass.runner")
@@ -110,6 +111,43 @@ def routine_click_allowed(cmd: Any, verdict: Any, *, auto: bool, mode: str) -> b
     return not bool(DANGEROUS_TARGET.search(target))
 
 
+def is_return_press(cmd: Any) -> bool:
+    """True for a plain Return/Enter key press, with no modifiers or text."""
+    if getattr(cmd, "verb", "") != "press":
+        return False
+    args = getattr(cmd, "args", None)
+    if not isinstance(args, dict):
+        return False
+    keys = args.get("keys")
+    return isinstance(keys, (list, tuple)) and list(keys) == ["return"]
+
+
+def routine_navigation_allowed(cmd: Any, verdict: Any, evidence: Any, *, auto: bool, mode: str) -> bool:
+    """Whether Auto may answer Enter for a verified browser address bar.
+
+    This is intentionally much narrower than a general keyboard exception.
+    Only a plain Return, only Drive with Auto on, only a confirmation with a
+    low finite upstream risk score, and only native evidence from the browser
+    toolbar. Web page inputs, other keys or shortcuts, password fields, and
+    unreadable or spoofed controls always wait for the person.
+    """
+    if not auto or mode != "drive" or not is_return_press(cmd):
+        return False
+    if getattr(verdict, "action", "") != "confirm":
+        return False
+    risk = getattr(verdict, "risk", None)
+    if not isinstance(risk, (int, float)) or isinstance(risk, bool) or not math.isfinite(float(risk)):
+        return False
+    if not (0.0 <= float(risk) < 0.35):
+        return False
+    if not isinstance(evidence, dict):
+        return False
+    expected = {"role": "address_bar", "container": "LocationBarView", "toolbar": "ToolbarView", "frame": "Chrome_WidgetWin_1"}
+    if any(evidence.get(key) != value for key, value in expected.items()):
+        return False
+    return evidence.get("browser") in {"chrome.exe", "msedge.exe", "brave.exe", "chromium.exe"}
+
+
 def click_target_identity(verdict: Any) -> tuple[tuple[str, tuple[str, ...]], ...] | None:
     """Return a stable key for every control a click was checked against.
 
@@ -142,14 +180,16 @@ class EmberSafetyGate(SafetyGate):
     The gate only exposes its user prompt for confirmations. For a click it
     had already allowed, remember what it saw; at finalize, turn that allow
     into a normal confirmation so the existing callback can either let Auto
-    answer it or show the person Allow once / Not now. An upstream confirm
-    (for example, a control the offline decider cannot read) is never marked
-    for Auto and therefore stays manual. Dry runs never prompt.
+    answer it or show the person Allow once / Not now. An upstream click
+    confirm still stays manual. For plain Return, read the focused native
+    control independently; only a verified browser omnibox record is stored.
+    Dry runs never prompt and never call these lookups.
     """
 
-    def __init__(self, *args: Any, click_lookup: Any = None, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, click_lookup: Any = None, focus_lookup: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._click_lookup = click_lookup or _native_target_record
+        self._focus_lookup = focus_lookup or _native_address_bar_record
         self._ember_clicks: OrderedDict[int, tuple[Any, tuple[dict[str, Any], ...]]] = OrderedDict()
 
     async def assess(self, *args: Any, **kwargs: Any) -> Any:
@@ -180,6 +220,16 @@ class EmberSafetyGate(SafetyGate):
                 while len(self._ember_clicks) > _MAX_PENDING:
                     self._ember_clicks.popitem(last=False)
                 log.info("click observed verb=%s reported=%s native_role=%s", cmd.verb, len(targets), native.get("role") if isinstance(native, dict) else None)
+            elif cmd is not None and is_return_press(cmd):
+                focus = None
+                if self.live and getattr(verdict, "action", None) in ("allow", "confirm"):
+                    try:
+                        focus = self._focus_lookup()
+                    except Exception:
+                        log.exception("native focused-control lookup failed")
+                        focus = None
+                verdict.ember_navigation_evidence = focus if isinstance(focus, dict) else None
+                log.info("key observed verb=press key=return native_control=%s", focus.get("role") if isinstance(focus, dict) else None)
         except Exception:
             # A broken evidence read must fail closed in finalize, not break a run.
             log.exception("could not record click evidence")

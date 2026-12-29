@@ -194,8 +194,10 @@ def test_observe_builds_a_truthful_timeline_and_ignores_late_events(runner):
         ("Looked at the screen", "done"), ("Thinking about the next step", "active")]
     runner._observe({"type": "turn", "turn": 2})
     assert [s["label"] for s in runner.snapshot()["steps"]].count("Looked at the screen") == 1
-    runner._observe({"type": "action", "verb": "wait", "raw": "wait 900", "action": "allow", "auto": False})
-    assert runner.snapshot()["steps"][-1]["label"] == "Thinking about the next step"
+    for verb, raw in (("wait", "wait 900"), ("task", "task done 26"), ("note", "note draft"), ("say", "say ready"), ("inspect", "inspect 0 0 100 100")):
+        count_before = len(runner.changes)
+        runner._observe({"type": "action", "verb": verb, "raw": raw, "action": "allow", "auto": False})
+        assert runner.snapshot()["steps"][-1]["label"] == "Thinking about the next step" and len(runner.changes) == count_before
     runner._observe({"type": "action", "verb": "press", "raw": "press win", "action": "allow", "auto": False})
     snap = runner.snapshot()
     assert [(s["label"], s["status"], s["auto"]) for s in snap["steps"]] == [

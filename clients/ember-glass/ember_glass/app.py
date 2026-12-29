@@ -28,6 +28,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QVBoxLayout, QWidget
 
 from ember_glass import __version__
+from ember_glass.foreground import ForegroundTracker
 from ember_glass.runner import EmberRunner
 from ember_glass.voice import VoiceController
 
@@ -98,7 +99,7 @@ class Bridge(QObject):
 
     @Slot(str, bool)
     def resolve_confirm(self, cid: str, allow: bool) -> None:
-        self.controller.runner.resolve_confirm(cid, allow)
+        self.controller.resolve_confirm(cid, allow)
 
     @Slot()
     def drag_start(self) -> None:
@@ -137,7 +138,10 @@ class EmberController(QObject):
         self._hot_enabled = bool(hotkeys and sys.platform == "win32")
         self._tick_no = 0
         self.voice = VoiceController("base.en")
-        self.runner = EmberRunner(self._runner_change)
+        # The last other app the person had in front. Live key/text input is
+        # sent back there after Ember is used to ask or listen.
+        self._foreground = ForegroundTracker()
+        self.runner = EmberRunner(self._runner_change, focus_target=self.restore_target)
         # Cross-thread signal: the runtime thread only emits; Qt delivers on GUI thread.
         self._runner_changed.connect(self.push_state, Qt.ConnectionType.QueuedConnection)
         self.voice.changed.connect(self.push_state)
@@ -154,12 +158,18 @@ class EmberController(QObject):
     def _on_transcript(self, text: str, auto_submit: bool) -> None:
         submitted = False
         if text:
-            if auto_submit and not self.runner.busy and self.runner.start(text):
+            ready = auto_submit and not self.runner.busy
+            if ready and self.runner.snapshot()["live"] and not self.restore_target():
+                self.voice._message = "I couldn’t bring your previous app back to the front. Click it, then press Enter to try again."
+            elif ready and self.runner.start(text):
                 submitted = True
                 log.info("voice transcript auto-started task chars=%s", len(text))
             else:
                 self.voice._message = "Voice heard you. Press Enter when you’re ready to run it."
         self.voice._last_submitted = submitted
+        # The live path already used any reservation above. A clip that did
+        # not start a live task must never re-focus an old address bar later.
+        self._foreground.forget_focus()
         self.push_state()
 
     def snapshot(self) -> dict:
@@ -177,9 +187,32 @@ class EmberController(QObject):
         except RuntimeError:
             pass
 
+    def restore_target(self) -> bool:
+        """Give keyboard focus back to the other app the person was using."""
+        ok = self._foreground.restore()
+        if not ok and self._foreground.remembered:
+            log.warning("could not restore the previously foreground app")
+        return ok
+
+    def resolve_confirm(self, cid: str, allow: bool) -> None:
+        if allow:
+            # Clicking Allow in Ember must not make Ember the target of the
+            # keystrokes the person just approved.
+            self.restore_target()
+        self.runner.resolve_confirm(cid, allow)
+
     def start_task(self, text: str) -> bool:
         if self.voice.state()["status"] != "idle":
             return False
+        # Typed requests arrive after the person chose Ember themselves; any
+        # earlier push-to-talk caret reservation is not theirs to reuse.
+        self._foreground.forget_focus()
+        if self.runner.snapshot()["live"] and not self.restore_target():
+            self._foreground.observe()
+            if self._foreground.remembered:
+                self.voice._message = "I couldn’t bring your previous app back to the front. Click it once, then press Enter."
+                self.push_state()
+                return False
         return self.runner.start(text)
 
     def drag_start(self) -> None:
@@ -200,6 +233,7 @@ class EmberController(QObject):
 
     def _tick(self) -> None:
         self._tick_no += 1
+        self._foreground.observe()
         if self._hot_enabled:
             self._poll_ptt()
         if self.runner.busy or self.voice.state()["status"] == "listening":
@@ -218,6 +252,10 @@ class EmberController(QObject):
             if down and not self._hot_down:
                 self._hot_down = True
                 if not self.runner.busy and self.voice.state()["status"] in ("idle", "error"):
+                    # Capture the user's app and native caret before Ember
+                    # comes forward to listen. Only the verified omnibox
+                    # element can be given focus back later.
+                    self._foreground.remember_focus()
                     self._hot_started = time.monotonic()
                     self._hot_active = self.voice.start_recording("ptt")
                     if self._hot_active and self.window is not None:
