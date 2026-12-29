@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freefall · 04 Mochi</title>
+<meta name="description" content="Mochi — a creamy, tactile pastel Freefall for Windows. Interactive design prototype.">
+<style>
+@font-face{font-family:'Nunito';src:url('fonts/Nunito-500_900.woff2') format('woff2');font-weight:500 900;font-style:normal;font-display:swap}
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:58px 20px;color:#4b355d;font-family:'Nunito',ui-rounded,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;background:linear-gradient(148deg,#d9cbff 0%,#f6d8f1 36%,#ffdcd9 67%,#ffe5c3 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+ radial-gradient(38% 38% at 15% 14%,rgba(173,149,255,.6) 0%,rgba(173,149,255,0) 72%),
+ radial-gradient(39% 40% at 87% 14%,rgba(255,182,182,.56) 0%,rgba(255,182,182,0) 72%),
+ radial-gradient(42% 40% at 84% 87%,rgba(255,216,160,.7) 0%,rgba(255,216,160,0) 73%),
+ radial-gradient(35% 38% at 12% 88%,rgba(191,228,255,.68) 0%,rgba(191,228,255,0) 73%)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.25;background-image:radial-gradient(#725094 .7px,transparent .95px);background-size:13px 13px;mask-image:radial-gradient(ellipse at 50% 45%,transparent 25%,#000 100%)}
+.ambient{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.ambient i{position:absolute;display:block;border-radius:50%;box-shadow:inset -15px -18px 26px rgba(119,79,157,.13),inset 12px 14px 22px rgba(255,255,255,.72),0 26px 44px rgba(118,83,154,.16)}
+.ambient i:nth-child(1){width:300px;height:300px;left:-112px;top:-98px;background:radial-gradient(circle at 32% 28%,#eee8ff 0%,#c4b0ff 55%,#ad96f5 100%);animation:bob 10s ease-in-out infinite alternate}
+.ambient i:nth-child(2){width:180px;height:180px;right:-42px;top:95px;background:radial-gradient(circle at 32% 28%,#fff0e9 0%,#ffbec6 56%,#ff9eae 100%);animation:bob 12s ease-in-out -3s infinite alternate-reverse}
+.ambient i:nth-child(3){width:256px;height:256px;right:28px;bottom:-145px;background:radial-gradient(circle at 32% 28%,#fff1d3 0%,#ffd596 55%,#ffc17e 100%);animation:bob 11s ease-in-out -5s infinite alternate}
+.ambient i:nth-child(4){width:148px;height:148px;left:12px;bottom:38px;background:radial-gradient(circle at 32% 28%,#e6fbfa 0%,#a9e8de 55%,#8dddd2 100%);animation:bob 9s ease-in-out -1.5s infinite alternate-reverse}
+.ambient i:nth-child(5){width:53px;height:53px;left:18%;top:22%;background:radial-gradient(circle at 32% 28%,#fff9e9 0%,#ffe4a2 60%,#ffd476 100%);opacity:.92;animation:bob 8s ease-in-out -2s infinite alternate}
+.ambient i:nth-child(6){width:34px;height:34px;right:15%;bottom:19%;background:radial-gradient(circle at 32% 28%,#f3edff 0%,#c5b4ff 62%,#b19df9 100%);opacity:.9;animation:bob 7.5s ease-in-out -4s infinite alternate-reverse}
+@keyframes bob{to{transform:translate(10px,-12px) rotate(3deg) scale(1.025)}}
+.app{position:relative;z-index:1;width:398px;max-width:100%;border-radius:36px;isolation:isolate;overflow:hidden;
+ background:linear-gradient(165deg,#fffbf6 0%,#fff6f0 52%,#fff2f1 100%);
+ border:2px solid rgba(255,255,255,.96);
+ box-shadow:0 35px 68px rgba(95,65,137,.255),0 13px 25px rgba(112,78,147,.15),0 5px 0 rgba(224,197,216,.54),inset 0 2px 0 rgba(255,255,255,.98),inset 0 -2px 0 rgba(210,175,193,.1)}
+.app::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:radial-gradient(56% 34% at 4% 0%,rgba(255,212,172,.28),transparent 72%),radial-gradient(48% 38% at 100% 100%,rgba(206,185,255,.2),transparent 72%)}
+[hidden]{display:none!important}
+button{font-family:inherit}
+button:focus-visible,input:focus-visible{outline:2.5px solid #9b82ff;outline-offset:2px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:19px 19px 14px 20px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:35px;height:35px;flex:none;filter:drop-shadow(0 5px 8px rgba(244,117,119,.22));animation:wobble 4.8s ease-in-out infinite}
+@keyframes wobble{50%{transform:translateY(-1.4px) rotate(-3.5deg) scale(1.03)}}
+.mark svg{display:block;width:100%;height:100%}
+.brand-name{font-family:'Nunito',sans-serif;font-size:20px;font-weight:900;line-height:1;letter-spacing:-.04em;color:#4b325f}
+.top-right{display:flex;align-items:center;gap:7px}
+.status{display:flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border-radius:999px;background:#e7f9f2;border:1.5px solid #c9f0e3;box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 3px 0 rgba(74,178,149,.11);color:#258571;font-size:11px;font-weight:900;letter-spacing:-.005em;white-space:nowrap}
+.status-dot{position:relative;width:7px;height:7px;border-radius:50%;background:linear-gradient(145deg,#65dec1,#2cc5a6);box-shadow:0 0 0 2.5px rgba(56,204,174,.15);flex:none}
+.app[data-phase=working] .status-dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid rgba(53,201,171,.42);animation:ping 2.3s ease-out infinite}
+@keyframes ping{0%{transform:scale(.5);opacity:.9}72%,100%{transform:scale(1.65);opacity:0}}
+.app[data-phase=listening] .status{background:#eee9ff;border-color:#d9ceff;color:#7354cb;box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 3px 0 rgba(125,99,218,.11)}
+.app[data-phase=listening] .status-dot{background:linear-gradient(145deg,#aa95ff,#7b61eb);box-shadow:0 0 0 2.5px rgba(128,103,236,.15)}
+.app[data-phase=done] .status-dot{background:linear-gradient(145deg,#65dec1,#2cc5a6)}
+.app[data-phase=paused] .status,.app[data-phase=waiting] .status{background:#fff2dd;border-color:#ffe2b1;color:#c78322;box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 3px 0 rgba(214,155,63,.11)}
+.app[data-phase=paused] .status-dot,.app[data-phase=waiting] .status-dot{background:linear-gradient(145deg,#ffcb73,#f1a836);box-shadow:0 0 0 2.5px rgba(243,172,63,.15)}
+.app[data-phase=paused] .status-dot::after,.app[data-phase=waiting] .status-dot::after,.app[data-phase=listening] .status-dot::after{display:none}
+.icon-btn{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f7eefb;border:1.5px solid #efe0f4;color:#8b719f;cursor:pointer;padding:0;box-shadow:0 3px 0 rgba(167,133,181,.16),inset 0 1px 0 rgba(255,255,255,.9);transition:transform .18s,background .18s,color .18s}
+.icon-btn:hover{background:#fff;color:#654789;transform:translateY(-1px) rotate(5deg)}
+.icon-btn svg{width:17px;height:17px}
+.ask{display:flex;align-items:center;gap:6px;height:58px;margin:0 18px;padding:0 10px 0 8px;border-radius:999px;background:#fffdfb;border:2px solid #f4e8f0;box-shadow:0 6px 0 rgba(221,193,209,.27),0 13px 22px rgba(130,96,150,.095),inset 0 2px 3px rgba(255,255,255,.94);transition:border-color .2s,box-shadow .2s}
+.ask:focus-within{border-color:#ffc9c1;box-shadow:0 6px 0 rgba(248,179,169,.25),0 0 0 4px rgba(255,147,141,.11),0 13px 22px rgba(130,96,150,.095)}
+.mic{position:relative;width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;border:2px solid rgba(255,255,255,.66);background:linear-gradient(145deg,#ffbf7b 0%,#ff9885 45%,#ff7593 100%);color:#fff;cursor:pointer;padding:0;box-shadow:0 4px 0 #e4667e,0 8px 15px rgba(244,111,130,.31),inset 0 2px 1px rgba(255,255,255,.48);transition:transform .16s,box-shadow .16s}
+.mic:hover{transform:translateY(-1px);box-shadow:0 5px 0 #e4667e,0 10px 17px rgba(244,111,130,.36),inset 0 2px 1px rgba(255,255,255,.48)}
+.mic:active{transform:translateY(3px);box-shadow:0 1px 0 #e4667e,0 3px 7px rgba(244,111,130,.26),inset 0 2px 1px rgba(255,255,255,.4)}
+.mic svg{width:19px;height:19px;position:relative;filter:drop-shadow(0 1px 1px rgba(150,53,79,.24))}
+.app.is-listening .mic{background:linear-gradient(145deg,#b5a0ff 0%,#9a84ff 45%,#e27abb 100%);box-shadow:0 4px 0 #7e64d2,0 0 0 5px rgba(152,128,255,.13),0 8px 19px rgba(141,110,237,.39),inset 0 2px 1px rgba(255,255,255,.5)}
+.app.is-listening .mic::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(154,130,255,.36);animation:listenRing 1.25s ease-out infinite}
+@keyframes listenRing{0%{transform:scale(.88);opacity:.9}100%{transform:scale(1.34);opacity:0}}
+#command{flex:1;min-width:0;height:100%;border:0;background:transparent;outline:0;color:#513969;font:inherit;font-family:'Nunito',sans-serif;font-size:14px;font-weight:700;letter-spacing:-.015em;padding:0 3px}
+#command::placeholder{color:#aa96b3;opacity:1;font-weight:650}
+.app.is-listening #command{color:#7156bb}
+.voice-bars{display:none;align-items:center;gap:2.5px;height:20px;margin:0 4px 0 0}
+.app.is-listening .voice-bars{display:flex}
+.app.is-listening .keycap{display:none}
+.voice-bars i{display:block;width:3px;height:5px;border-radius:3px;background:linear-gradient(#a28bff,#ff8da8);animation:bar .8s ease-in-out infinite alternate}
+.voice-bars i:nth-child(2){animation-delay:-.3s}.voice-bars i:nth-child(3){animation-delay:-.55s}.voice-bars i:nth-child(4){animation-delay:-.15s}
+@keyframes bar{to{height:17px}}
+.keycap{flex:none;display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 9px;margin-right:1px;border-radius:999px;background:#f6eff9;border:1.5px solid #eee1f3;color:#a18bac;font-family:'Nunito',sans-serif;font-size:9.5px;font-weight:800;letter-spacing:.012em;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.82)}
+.keycap b{font-weight:900;color:#887097}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:14px 18px 0}
+.mode-btn{height:36px;border-radius:999px;border:0;background:#f6eef9;color:#9a82a8;font-family:'Nunito',sans-serif;font-size:12px;font-weight:800;letter-spacing:-.008em;cursor:pointer;transition:transform .16s,background .18s,color .18s,box-shadow .18s;padding:0 4px;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(166,135,184,.14),inset 0 1px 0 rgba(255,255,255,.72)}
+.mode-btn:hover{background:#fff;color:#664b83}
+.mode-btn.is-active{background:linear-gradient(180deg,#9a82f8 0%,#7f66ec 100%);color:#fff;font-weight:900;box-shadow:0 4px 0 #624abb,0 8px 15px rgba(111,81,209,.26),inset 0 2px 0 rgba(255,255,255,.28);text-shadow:0 1px 1px rgba(81,55,166,.2);transform:translateY(-1px)}
+.mode-desc{margin:11px 21px 0;min-height:17px;font-size:11.8px;font-weight:650;line-height:17px;letter-spacing:-.013em;color:#917b9e}
+.rule{height:1.5px;margin:15px 20px 0;background:repeating-linear-gradient(90deg,rgba(165,134,180,.29) 0 4px,transparent 4px 9px);border-radius:2px}
+.activity{padding:13px 18px 0}
+.section-label{display:inline-flex;align-items:center;gap:5px;margin:0 3px 9px;height:20px;padding:0 9px 0 8px;border-radius:999px;background:#fff0e7;color:#e67962;font-size:9.5px;line-height:1;font-weight:900;letter-spacing:.07em;text-transform:uppercase;box-shadow:inset 0 -1.5px 0 rgba(234,150,127,.13)}
+.section-label::before{content:"";width:5px;height:5px;border-radius:50%;background:linear-gradient(145deg,#ffb574,#ff7e88);box-shadow:0 0 0 2px rgba(255,139,132,.14)}
+.task-card{position:relative;padding:17px 17px 16px 18px;border-radius:28px;background:linear-gradient(165deg,#ffffff 0%,#fffaf6 100%);border:2px solid #faeef2;box-shadow:0 8px 0 rgba(225,197,211,.28),0 19px 29px rgba(127,91,147,.085),inset 0 2px 0 rgba(255,255,255,.98)}
+.task-head{display:flex;align-items:center;gap:8px;min-height:31px}
+.task-title{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'Nunito',sans-serif;font-size:17.5px;line-height:1.3;font-weight:900;letter-spacing:-.031em;color:#4b315e}
+.timer{font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:800;color:#ac96b6;letter-spacing:.025em;font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:1px}
+.stop{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 10px;border-radius:999px;border:1.5px solid #ffd6ce;background:linear-gradient(180deg,#fff0ed,#ffe8e3);color:#dc666b;font-family:'Nunito',sans-serif;font-size:11px;font-weight:900;letter-spacing:.003em;cursor:pointer;white-space:nowrap;flex:none;box-shadow:0 3px 0 rgba(224,132,128,.22),inset 0 1px 0 rgba(255,255,255,.88);transition:transform .15s,background .18s,box-shadow .15s}
+.stop:hover{background:#fff4f1;transform:translateY(-1px);box-shadow:0 4px 0 rgba(224,132,128,.22),inset 0 1px 0 rgba(255,255,255,.88)}
+.stop:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(224,132,128,.22)}
+.stop-glyph{display:block;width:8px;height:8px;border-radius:2.4px;background:linear-gradient(145deg,#ff9293,#ff6c79);box-shadow:inset 0 1px 0 rgba(255,255,255,.32);flex:none}
+.app[data-phase=paused] .stop-glyph,.app[data-phase=waiting] .stop-glyph{width:0;height:0;border-radius:0;background:transparent;box-shadow:none;border-left:7px solid #eea337;border-top:4.6px solid transparent;border-bottom:4.6px solid transparent;border-right:0}
+.app[data-phase=paused] .stop,.app[data-phase=waiting] .stop{background:#fff3df;border-color:#ffe1b0;color:#c1852c;box-shadow:0 3px 0 rgba(208,153,66,.18),inset 0 1px 0 rgba(255,255,255,.88)}
+.steps{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column}
+.step{position:relative;display:grid;grid-template-columns:21px minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:32px}
+.step:not(:last-child)::before{content:"";position:absolute;left:9px;top:23px;height:17px;width:2px;border-radius:2px;background:repeating-linear-gradient(#ecdce7 0 2.5px,transparent 2.5px 5.5px);pointer-events:none}
+.step.is-done:not(:last-child)::before{background:repeating-linear-gradient(#ffc8b8 0 2.5px,transparent 2.5px 5.5px)}
+.step-mark{width:19px;height:19px;display:grid;place-items:center;border-radius:50%;background:#f5ecf7;border:2px solid #eadcf0;box-shadow:inset 0 2px 3px rgba(175,142,191,.11);font-size:0;transition:background .3s,border-color .3s}
+.step-mark svg{width:11px;height:11px;stroke-width:2.4}
+.step.is-done .step-mark{border-color:#5fd8bf;background:linear-gradient(155deg,#8aecd3 0%,#49d3b6 60%,#35c5a8 100%);color:#fff;box-shadow:0 3px 0 rgba(47,166,141,.32),inset 0 1px 0 rgba(255,255,255,.45)}
+.step.is-active .step-mark{width:20px;height:20px;background:#fffaf8;border:2.5px solid #ff9485;box-shadow:0 0 0 4px #ffede8,0 3px 0 rgba(240,134,123,.22);animation:squish 1.7s ease-in-out infinite}
+.step.is-active .step-mark::after{content:"";width:8px;height:8px;border-radius:50%;background:linear-gradient(145deg,#ffc16f,#ff7890);box-shadow:0 1px 2px rgba(210,102,104,.22)}
+@keyframes squish{50%{transform:scale(1.065);box-shadow:0 0 0 5px rgba(255,226,218,.72),0 3px 0 rgba(240,134,123,.19)}}
+.step-copy{min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;font-family:'Nunito',sans-serif;font-size:13px;line-height:1.36;font-weight:650;letter-spacing:-.009em;color:#aa95b4}
+.step.is-done .step-copy{color:#624b75;font-weight:700}
+.step.is-active .step-copy{color:#452b5b;font-weight:900}
+.step-meta{font-family:'Nunito',sans-serif;font-size:10.5px;font-weight:800;letter-spacing:.015em;color:#b09ab9;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:4px}
+.step.is-active .step-meta{color:#ee7675;font-weight:900}
+.step.is-done .step-meta{color:#ad96b7}
+.auto-chip{display:inline-flex;align-items:center;gap:3px;height:17px;padding:0 7px;border-radius:999px;background:#e2f9f1;border:1px solid #bdeede;color:#259b84;font-family:'Nunito',sans-serif;font-size:7.75px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;line-height:1}
+.auto-chip::before{content:"✦";font-size:7px;line-height:1;color:#42bb9f}
+.confirm{margin-top:12px;padding:11px 11px 11px 13px;border-radius:19px;background:linear-gradient(145deg,#fff6df,#fff1e2);border:1.5px solid #ffe2ae;display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#94734c;font-size:11.5px;line-height:1.4;font-weight:700}
+.confirm span{flex:1;min-width:130px}
+.confirm button{border:1.5px solid #f2d9b3;background:#fffaef;color:#96704d;border-radius:999px;padding:6px 11px;font-family:'Nunito',sans-serif;font-size:10.5px;font-weight:900;cursor:pointer;box-shadow:0 2px 0 rgba(194,145,82,.13)}
+.confirm .allow-btn{background:linear-gradient(180deg,#ffa591,#ff7d86);border-color:#ffa79d;color:#fff;box-shadow:0 3px 0 rgba(217,108,112,.25);text-shadow:0 1px 1px rgba(180,72,77,.17)}
+.footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 19px 17px 22px;min-height:28px;color:#9b84aa;font-size:11px;font-weight:700;letter-spacing:-.01em}
+.trust{display:flex;align-items:center;gap:7px;min-width:0}
+.trust svg{width:15px;height:15px;flex:none;color:#ff8b82;filter:drop-shadow(0 1px 1px rgba(255,128,124,.15))}
+.switch{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:#9e87ad;font-family:'Nunito',sans-serif;font-size:10.5px;font-weight:800;letter-spacing:-.005em;cursor:pointer;padding:4px 0 4px 4px;white-space:nowrap}
+.switch-track{position:relative;display:block;width:34px;height:20px;border-radius:999px;background:#e9dcee;border:1px solid rgba(154,124,170,.13);box-shadow:inset 0 2px 3px rgba(99,70,121,.115);transition:background .22s,border-color .22s,box-shadow .22s;flex:none}
+.switch-knob{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 2px 3px rgba(91,62,112,.24);transition:transform .22s cubic-bezier(.2,.8,.25,1)}
+.auto-toggle[data-on=true] .switch-track{background:linear-gradient(120deg,#70e0c4,#45cbb0);border-color:rgba(52,185,157,.35);box-shadow:inset 0 1px 2px rgba(23,125,107,.17),0 2px 6px rgba(70,198,170,.19)}
+.auto-toggle[data-on=true] .switch-knob{transform:translateX(14px)}
+.settings{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;padding:21px 20px 18px;background:linear-gradient(160deg,rgba(255,251,245,.99) 0%,rgba(255,244,243,.992) 55%,rgba(246,241,255,.994) 100%);animation:sheetIn .24s ease both}
+@keyframes sheetIn{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.settings-head{display:flex;align-items:center;gap:11px;margin-bottom:15px}
+.back-btn{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;border:2px solid #f5e6f0;background:#fffdfb;color:#765b8b;cursor:pointer;padding:0;box-shadow:0 3px 0 rgba(210,178,200,.29),inset 0 1px 0 #fff}
+.back-btn svg{width:17px;height:17px}
+.eyebrow{display:block;margin-bottom:2px;color:#ee7d76;font-family:'Nunito',sans-serif;font-size:8.5px;font-weight:900;letter-spacing:.12em}
+.settings h2{margin:0;color:#49305d;font-family:'Nunito',sans-serif;font-size:19px;line-height:1.2;font-weight:900;letter-spacing:-.033em}
+.setting-list{display:flex;flex-direction:column;gap:8px}
+.setting-row{display:flex;align-items:center;gap:13px;padding:12px 12px 12px 14px;border-radius:22px;border:2px solid #f8ebf1;background:rgba(255,255,255,.8);box-shadow:0 4px 0 rgba(223,195,212,.2),inset 0 1px 0 #fff}
+.setting-row>div:first-child{flex:1;min-width:0}
+.setting-title{color:#503765;font-family:'Nunito',sans-serif;font-size:12.5px;line-height:1.35;font-weight:800;letter-spacing:-.013em}
+.setting-help{margin-top:3px;color:#9f89ac;font-size:10px;line-height:1.48;font-weight:650}
+.locked-pill{flex:none;padding:4px 8px;border-radius:999px;background:#e6f9f2;border:1px solid #c5efe2;color:#2a9a85;font-family:'Nunito',sans-serif;font-size:8.7px;font-weight:900;letter-spacing:.015em;white-space:nowrap}
+.setting-row.quiet{background:rgba(255,255,255,.55);box-shadow:none;border-color:#f7edf3}
+.setting-row.quiet:nth-child(3) .locked-pill{background:#eee9ff;border-color:#dbd0ff;color:#7660c9}
+.settings-bottom{margin-top:auto;padding-top:13px}
+.safety-note{display:flex;gap:10px;padding:12px 13px;border-radius:20px;background:linear-gradient(145deg,#fff6dd,#fff0e6);border:1.5px solid #ffe6b3;color:#9a7b55;font-size:10.25px;line-height:1.52;font-weight:650}
+.safety-note svg{width:16px;height:16px;flex:none;margin-top:1px;color:#ed9b45}
+.safety-note b{display:block;color:#6a4c65;font-weight:900;margin-bottom:1px;letter-spacing:-.01em}
+.preview-note{display:block;text-align:center;margin-top:11px;color:#b29cba;font-size:8.25px;font-weight:900;letter-spacing:.1em}
+@media (max-width:440px){body{padding:28px 12px}.footer{font-size:10.5px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<main class="app" id="app" data-phase="working" data-mode="background" data-auto="true">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 36 36"><defs><linearGradient id="mochiBody" x1="6" y1="4" x2="29" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd47e"/><stop offset=".43" stop-color="#ffa694"/><stop offset="1" stop-color="#ff7a9d"/></linearGradient><radialGradient id="mochiLight" cx=".28" cy=".22" r=".7"><stop offset="0" stop-color="#fff8df" stop-opacity=".92"/><stop offset=".62" stop-color="#fff0d7" stop-opacity=".08"/><stop offset="1" stop-color="#fff0d7" stop-opacity="0"/></radialGradient></defs><path d="M18.2 3.4c5.7 0 10.2 2.6 12.8 6.7 2.1 3.4 2.3 7.9 1.1 11.8-1.5 4.8-5.7 8-10.7 8.5-4.3.4-8.5-.5-11.6-3.1-3.1-2.6-5-6.6-5.1-10.8C4.5 10.1 7.5 5.3 12.8 3.9c1.8-.4 3.6-.5 5.4-.5Z" fill="url(#mochiBody)"/><path d="M18.2 3.4c5.7 0 10.2 2.6 12.8 6.7 2.1 3.4 2.3 7.9 1.1 11.8-1.5 4.8-5.7 8-10.7 8.5-4.3.4-8.5-.5-11.6-3.1-3.1-2.6-5-6.6-5.1-10.8C4.5 10.1 7.5 5.3 12.8 3.9c1.8-.4 3.6-.5 5.4-.5Z" fill="url(#mochiLight)"/><ellipse cx="13.5" cy="10.6" rx="2.9" ry="1.5" transform="rotate(-29 13.5 10.6)" fill="rgba(255,252,235,.55)"/><ellipse cx="11.25" cy="20.7" rx="2" ry="1.1" fill="#ff5e7e" opacity=".32"/><ellipse cx="25.05" cy="20.35" rx="1.9" ry="1.05" fill="#ff5e7e" opacity=".29"/><circle cx="14.45" cy="18.05" r="1.08" fill="#763656"/><circle cx="22.1" cy="17.75" r="1.08" fill="#763656"/><circle cx="14.12" cy="17.68" r=".31" fill="#fff8f0" opacity=".88"/><circle cx="21.77" cy="17.38" r=".31" fill="#fff8f0" opacity=".88"/><path d="M16.35 20.25c.85 1.1 2.15 1.2 3.15.28" fill="none" stroke="#763656" stroke-width=".9" stroke-linecap="round"/></svg></span>
+      <span class="brand-name">Freefall</span>
+    </div>
+    <div class="top-right">
+      <div class="status"><span class="status-dot" aria-hidden="true"></span><span id="statusLabel" aria-live="polite">Working</span></div>
+      <button class="icon-btn" id="gearBtn" type="button" aria-label="Open settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true"><path d="M4 7.1h8.1M17.1 7.1H20M4 12h2.5M11.1 12H20M4 16.9h6.2M14.8 16.9H20"/><circle cx="14.55" cy="7.1" r="1.75" fill="currentColor" stroke="none"/><circle cx="8.8" cy="12" r="1.75" fill="currentColor" stroke="none"/><circle cx="12.5" cy="16.9" r="1.75" fill="currentColor" stroke="none"/></svg></button>
+    </div>
+  </header>
+
+  <section class="ask" aria-label="Ask Freefall">
+    <button class="mic" id="micBtn" type="button" aria-label="Start voice input" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.9" y="3.2" width="6.2" height="11.2" rx="3.1" fill="currentColor" stroke="none"/><path d="M5.7 11.3a6.3 6.3 0 0 0 12.6 0M12 17.7V21M8.7 21h6.6"/></svg></button>
+    <input id="command" type="text" placeholder="Ask Freefall to do something" autocomplete="off" spellcheck="false" aria-label="Ask Freefall to do something">
+    <span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span class="keycap" aria-hidden="true"><b>Ctrl</b>&thinsp;Space</span>
+  </section>
+
+  <nav class="modes" role="tablist" aria-label="Work mode">
+    <button class="mode-btn" type="button" role="tab" data-mode="dry-run" aria-selected="false">Dry-run</button>
+    <button class="mode-btn is-active" type="button" role="tab" data-mode="background" aria-selected="true">Background</button>
+    <button class="mode-btn" type="button" role="tab" data-mode="drive" aria-selected="false">Drive</button>
+  </nav>
+  <p class="mode-desc" id="modeDesc" aria-live="polite">Works inside the target app. Your pointer stays put.</p>
+  <div class="rule" aria-hidden="true"></div>
+
+  <section class="activity" aria-label="Current task">
+    <div class="section-label">Now</div>
+    <article class="task-card">
+      <div class="task-head">
+        <h1 class="task-title" id="taskTitle">Meeting notes in Notepad</h1>
+        <span class="timer" id="timer" aria-label="Elapsed time">00:05</span>
+        <button class="stop" id="stopBtn" type="button"><span class="stop-glyph" aria-hidden="true"></span><span id="stopLabel">Stop</span></button>
+      </div>
+      <ol class="steps" id="steps" aria-label="Progress"></ol>
+      <div class="confirm" id="confirmBox" hidden role="group" aria-label="Approve a routine click">
+        <span id="confirmText">Click the document in Notepad?</span>
+        <button class="allow-btn" id="allowBtn" type="button">Allow</button>
+        <button class="deny-btn" id="denyBtn" type="button">Not now</button>
+      </div>
+    </article>
+  </section>
+
+  <footer class="footer">
+    <div class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l7.3 2.8v5.5c0 4.4-2.9 7.7-7.3 9.3-4.4-1.6-7.3-4.9-7.3-9.3V6L12 3.2Z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg><span class="trust-words">Routine clicks auto-approved</span></div>
+    <button class="switch auto-toggle" id="autoToggle" type="button" role="switch" aria-checked="true" aria-label="Auto-approve routine clicks"><span class="switch-label">Auto</span><span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span></button>
+  </footer>
+
+  <section class="settings" id="settings" hidden aria-label="Safety and voice settings">
+    <div class="settings-head">
+      <button class="back-btn" id="settingsClose" type="button" aria-label="Back to Freefall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+      <div><span class="eyebrow">SAFETY &amp; VOICE</span><h2>How much should it ask?</h2></div>
+    </div>
+    <div class="setting-list">
+      <div class="setting-row">
+        <div><div class="setting-title">Auto-approve routine clicks</div><div class="setting-help">Ordinary clicks run without a yes or no prompt.</div></div>
+        <button class="switch auto-toggle" id="settingsAuto" type="button" role="switch" aria-checked="true" aria-label="Auto-approve routine clicks"><span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span></button>
+      </div>
+      <div class="setting-row quiet">
+        <div><div class="setting-title">Always ask before harm</div><div class="setting-help">Payments, sending, deleting or sharing credentials.</div></div>
+        <span class="locked-pill">Locked on</span>
+      </div>
+      <div class="setting-row quiet">
+        <div><div class="setting-title">Voice input</div><div class="setting-help">Local Whisper push-to-talk. Planned for the Windows build.</div></div>
+        <span class="locked-pill">Preview</span>
+      </div>
+    </div>
+    <div class="settings-bottom">
+      <div class="safety-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.2" y="10.2" width="13.6" height="10" rx="2.4"/><path d="M8.3 10.2V7.7a3.7 3.7 0 0 1 7.4 0v2.5M12 14.4v2"/></svg><span><b>Routine, not reckless.</b>Auto-approval only covers ordinary clicks. The sensitive actions above always stop for you.</span></div>
+      <span class="preview-note">INTERACTIVE DESIGN PREVIEW · NO REAL ACTIONS</span>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var app = $('#app');
+  var input = $('#command');
+  var mic = $('#micBtn');
+  var gear = $('#gearBtn');
+  var statusEl = $('#statusLabel');
+  var stepsEl = $('#steps');
+  var titleEl = $('#taskTitle');
+  var timerEl = $('#timer');
+  var descEl = $('#modeDesc');
+  var stopBtn = $('#stopBtn');
+  var stopLabel = $('#stopLabel');
+  var confirmBox = $('#confirmBox');
+  var confirmText = $('#confirmText');
+  var settings = $('#settings');
+  var voicePretty = 'Open Notepad and type my meeting notes';
+  var defaultTitle = 'Meeting notes in Notepad';
+  var defaultSteps = [
+    { label: 'Heard “type my meeting notes”', time: '0.8 s', dur: 900 },
+    { label: 'Opened Notepad', time: '0.6 s', dur: 800 },
+    { label: 'Clicked the document', time: '0.3 s', dur: 800, confirm: true, confirmText: 'Click the document in Notepad?', auto: true },
+    { label: 'Typing your notes', time: '2.4 s', dur: 2400 },
+    { label: 'Checked the result', time: '0.5 s', dur: 900 }
+  ];
+  var descriptors = {
+    'dry-run': 'Shows you the plan. Nothing is clicked or typed.',
+    'background': 'Works inside the target app. Your pointer stays put.',
+    'drive': 'Uses your real mouse and keyboard. Move to take over.'
+  };
+  var state = {
+    phase: 'working', mode: 'background', auto: true, stage: 3, remaining: 2200,
+    elapsed: 5900, steps: defaultSteps.slice(), title: defaultTitle,
+    approvedStage: -1, voiceTimer: 0, voiceDoneTimer: 0, titleOverride: false
+  };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); };
+  var ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4l3 3.1 6.6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function setClock() {
+    var total = Math.max(0, state.elapsed);
+    var min = Math.floor(total / 60000);
+    var sec = Math.floor(total / 1000) % 60;
+    if (app.dataset.clock === 'precise') {
+      var tenth = Math.floor((total % 1000) / 100);
+      timerEl.textContent = String(min).padStart(2, '0') + ':' + String(sec).padStart(2, '0') + '.' + tenth;
+    } else {
+      timerEl.textContent = String(min).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+    }
+  }
+  function renderAuto() {
+    document.querySelectorAll('.auto-toggle').forEach(function (b) { b.setAttribute('aria-checked', String(state.auto)); b.dataset.on = String(state.auto); });
+    document.querySelectorAll('.trust-words').forEach(function (el) { el.textContent = state.auto ? 'Routine clicks auto-approved' : 'Routine clicks ask first'; });
+  }
+  function renderSteps() {
+    stepsEl.innerHTML = state.steps.map(function (s, i) {
+      var status = i < state.stage ? 'done' : (i === state.stage && state.phase !== 'done' ? 'active' : 'pending');
+      if (state.phase === 'done') status = 'done';
+      var mark = status === 'done' ? ICON_CHECK : '';
+      var meta = status === 'done' ? s.time : (status === 'active' ? '<span data-countdown>in ' + Math.max(1, Math.ceil(state.remaining / 1000)) + ' s</span>' : '');
+      var chip = (s.auto && state.auto) ? '<span class="auto-chip">auto</span>' : '';
+      return '<li class="step is-' + status + '"><span class="step-mark">' + mark + '</span><span class="step-copy">' + esc(s.label) + chip + '</span><span class="step-meta">' + meta + '</span></li>';
+    }).join('');
+  }
+  function render() {
+    app.dataset.phase = state.phase;
+    app.dataset.mode = state.mode;
+    app.dataset.auto = String(state.auto);
+    var labels = { working: 'Working', listening: 'Listening', paused: 'Paused', done: 'Done', waiting: 'Waiting for you' };
+    statusEl.textContent = labels[state.phase] || 'Working';
+    document.querySelectorAll('.mode-btn').forEach(function (b) {
+      var on = b.dataset.mode === state.mode; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', String(on));
+    });
+    descEl.textContent = descriptors[state.mode];
+    titleEl.textContent = state.title;
+    renderAuto();
+    renderSteps();
+    setClock();
+    mic.setAttribute('aria-pressed', String(state.phase === 'listening'));
+    mic.setAttribute('aria-label', state.phase === 'listening' ? 'Finish voice input' : 'Start voice input');
+    var listening = state.phase === 'listening';
+    app.classList.toggle('is-listening', listening);
+    stopBtn.hidden = state.phase === 'done';
+    stopLabel.textContent = state.phase === 'paused' ? (app.dataset.resume || 'Resume') : 'Stop';
+    var waiting = state.phase === 'waiting';
+    confirmBox.hidden = !waiting;
+    if (waiting) {
+      var cur = state.steps[state.stage] || {};
+      confirmText.textContent = cur.confirmText || 'Allow this routine click?';
+    }
+  }
+  function cancelVoice() {
+    clearInterval(state.voiceTimer); clearTimeout(state.voiceDoneTimer); state.voiceTimer = 0; state.voiceDoneTimer = 0;
+  }
+  function startListening() {
+    if (state.phase === 'listening') { finishListening(); return; }
+    if (settings) settings.hidden = true;
+    cancelVoice();
+    state.phase = 'listening'; state.voiceText = ''; state.voiceI = 0;
+    input.value = '';
+    if (!app.dataset.voice) app.dataset.voice = voicePretty;
+    render();
+    state.voiceTimer = setInterval(function () {
+      state.voiceI = Math.min(app.dataset.voice.length, state.voiceI + 1);
+      state.voiceText = app.dataset.voice.slice(0, state.voiceI);
+      input.value = state.voiceText;
+    }, 46);
+    state.voiceDoneTimer = setTimeout(finishListening, 2350);
+  }
+  function finishListening() {
+    if (state.phase !== 'listening') return;
+    cancelVoice();
+    var spoken = app.dataset.voice || voicePretty;
+    input.value = spoken;
+    startTask(spoken, false);
+  }
+  function buildSteps(prompt) {
+    var short = prompt.length > 34 ? prompt.slice(0, 33).trim() + '…' : prompt;
+    return [
+      { label: 'Heard “' + short + '”', time: '0.5 s', dur: 900 },
+      { label: 'Looked at the screen', time: '0.7 s', dur: 800 },
+      { label: 'Clicked the right spot', time: '0.4 s', dur: 900, confirm: true, confirmText: 'Allow this routine click?', auto: true },
+      { label: 'Carried out your request', time: '1.2 s', dur: 1650 },
+      { label: 'Checked the result', time: '0.6 s', dur: 900 }
+    ];
+  }
+  function startTask(prompt, keepTitle) {
+    cancelVoice();
+    if (settings) settings.hidden = true;
+    state.steps = buildSteps(prompt);
+    var title = prompt.replace(/\s+/g, ' ').trim();
+    state.title = title.length > 42 ? title.slice(0, 41).trim() + '…' : title;
+    state.stage = 0; state.remaining = state.steps[0].dur; state.elapsed = 0; state.approvedStage = -1;
+    state.phase = 'working'; render();
+  }
+  function stopOrResume() {
+    if (state.phase === 'listening') { cancelVoice(); state.phase = 'paused'; render(); return; }
+    if (state.phase === 'paused') {
+      var cur = state.steps[state.stage] || {};
+      state.phase = (cur.confirm && !state.auto && state.approvedStage !== state.stage) ? 'waiting' : 'working';
+    } else if (state.phase === 'working' || state.phase === 'waiting') {
+      state.phase = 'paused';
+    }
+    render();
+  }
+  mic.addEventListener('click', startListening);
+  input.addEventListener('focus', function () { if (state.phase === 'listening') { cancelVoice(); state.phase = 'paused'; input.value = state.voiceText || ''; render(); } });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var v = input.value.trim(); if (v) startTask(v); } });
+  document.querySelectorAll('.mode-btn').forEach(function (b) { b.addEventListener('click', function () { state.mode = b.dataset.mode; render(); }); });
+  stopBtn.addEventListener('click', stopOrResume);
+  document.querySelectorAll('.auto-toggle').forEach(function (b) { b.addEventListener('click', function () {
+    state.auto = !state.auto;
+    document.querySelectorAll('.auto-chip').forEach(function (el) { el.hidden = !state.auto; });
+    if (state.auto && state.phase === 'waiting') { state.approvedStage = state.stage; state.phase = 'working'; }
+    render();
+  }); });
+  $('#allowBtn').addEventListener('click', function () { state.approvedStage = state.stage; state.phase = 'working'; render(); });
+  $('#denyBtn').addEventListener('click', function () {
+    state.approvedStage = -1; var next = state.stage + 1;
+    if (next >= state.steps.length) { state.phase = 'done'; render(); return; }
+    state.stage = next; state.remaining = state.steps[next].dur; state.phase = 'working'; render();
+  });
+  if (gear) gear.addEventListener('click', function () { if (!settings) return; settings.hidden = !settings.hidden; });
+  if ($('#settingsClose')) $('#settingsClose').addEventListener('click', function () { settings.hidden = true; });
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey && (e.code === 'Space' || e.key === ' ')) { e.preventDefault(); startListening(); }
+    if (e.key === 'Escape') { if (settings && !settings.hidden) { settings.hidden = true; } else if (state.phase === 'working' || state.phase === 'waiting' || state.phase === 'listening') { stopOrResume(); } }
+  });
+  setInterval(function () {
+    if (state.phase !== 'working') return;
+    var dt = 100; state.remaining -= dt; state.elapsed += dt;
+    if (state.remaining <= 0) {
+      var next = state.stage + 1;
+      if (next >= state.steps.length) { state.phase = 'done'; state.remaining = 0; render(); return; }
+      state.stage = next; state.remaining = state.steps[next].dur; state.approvedStage = -1;
+      var cur = state.steps[next];
+      if (cur.confirm && !state.auto) state.phase = 'waiting';
+      render(); return;
+    }
+    setClock();
+    var c = stepsEl.querySelector('[data-countdown]');
+    if (c) c.textContent = 'in ' + Math.max(1, Math.ceil(state.remaining / 1000)) + ' s';
+  }, 100);
+  window.__prototype = { state: state, startTask: startTask, startListening: startListening, stopOrResume: stopOrResume };
+  render();
+})();
+</script>
+</body>
+</html>
