@@ -185,6 +185,7 @@ body{user-select:none}
 .app[data-phase=error] .note{color:#ffc2b1}
 .app[data-phase=paused] .note{color:#ffd2a1}
 .app[data-phase=waiting] .note{color:#ffd9a1}
+.result-source{margin:5px 0 0;color:#7f8496;font-size:9.5px;line-height:1.4;letter-spacing:.015em}
 .confirm{flex-direction:column;align-items:stretch;gap:6px;padding:11px 11px 12px 12px}
 .confirm-main{font-size:12px;font-weight:570;line-height:1.45;color:#ffe5be;overflow-wrap:anywhere;user-select:text}
 .confirm-reason{font-size:10.5px;line-height:1.42;color:#cdac86;overflow-wrap:anywhere}
@@ -196,7 +197,7 @@ body{user-select:none}
 .auto-toggle:disabled{opacity:.42;cursor:default}
 .auto-toggle:not(:disabled):hover .switch-track{border-color:rgba(255,160,120,.45)}
 .settings{overflow-y:auto}
-html.native .app.show-settings{min-height:478px}
+html.native .app.show-settings{min-height:540px}
 .settings .setting-row{padding-top:11px;padding-bottom:11px}
 .settings .setting-row.quiet{opacity:1}
 .model-state{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:9.5px;font-weight:580;letter-spacing:.02em;color:#a4d8c2;padding:4px 7px;border-radius:6px;background:rgba(79,214,160,.075);border:1px solid rgba(79,214,160,.12);white-space:nowrap}
@@ -271,6 +272,7 @@ html.native .app.show-settings{min-height:478px}
       <p class="idle-hint" id="idleHint">Ask in your own words, or hold Ctrl + Space to talk. I’ll show you what I’m doing.</p>
       <ol class="steps" id="steps" aria-label="Progress" aria-live="polite"></ol>
       <p class="note" id="resultNote" role="status" hidden></p>
+      <p class="result-source" id="resultSource" hidden></p>
       <div class="confirm" id="confirmBox" hidden role="group" aria-label="Approval needed">
         <div class="confirm-main" id="confirmText"></div>
         <div class="confirm-reason" id="confirmWhy"></div>
@@ -299,7 +301,7 @@ html.native .app.show-settings{min-height:478px}
     </div>
     <div class="setting-list">
       <div class="setting-row">
-        <div><div class="setting-title">Auto-approve routine clicks</div><div class="setting-help">In Drive, a few ordinary, low-risk clicks can skip the approval prompt.</div></div>
+        <div><div class="setting-title">Auto-approve routine clicks</div><div class="setting-help">In Drive, Auto may OK the first click on a named, low-risk control. Up to six clicks per task; repeats always ask you.</div></div>
         <button class="switch auto-toggle" id="settingsAuto" type="button" role="switch" aria-checked="true" aria-label="Auto-approve routine clicks"><span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span></button>
       </div>
       <div class="setting-row quiet">
@@ -314,7 +316,7 @@ html.native .app.show-settings{min-height:478px}
     <div class="settings-bottom">
       <div class="safety-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.2" y="10.2" width="13.6" height="10" rx="2.4"/><path d="M8.3 10.2V7.7a3.7 3.7 0 0 1 7.4 0v2.5M12 14.4v2"/></svg>
-        <span><b>Routine, not reckless.</b>Auto only answers a few ordinary click prompts in Drive. Typing, shortcuts, sending, paying, deleting and uncertain targets never get Auto’s OK.</span>
+        <span><b>Routine, not reckless.</b>Auto may answer a first click on a named, low-risk control in Drive, up to six per task. Repeats always ask you. Typing, shortcuts, sending, paying, deleting and uncertain targets never get Auto’s OK.</span>
       </div>
       <div class="settings-foot">
         <span class="preview-note">AUDIO STAYS ON THIS PC · AUTO ONLY COVERS ROUTINE CLICKS</span>
@@ -342,7 +344,7 @@ html.native .app.show-settings{min-height:478px}
   var descriptions = {
     'dry-run': 'Preview only. Plans every step without clicking or typing.',
     'ask': 'Works on your desktop. Every gated action waits for your OK.',
-    'driveOn': 'Works on your desktop. Auto may approve low-risk clicks; other actions follow Freefall’s safety gate.',
+  'driveOn': 'Works on your desktop. Auto may OK the first low-risk click on a control; repeats and other actions use the safety gate.',
     'driveOff': 'Works on your desktop. Every gated action waits for your OK.'
   };
   var CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 6.2l2.3 2.3 4.9-5"/></svg>';
@@ -418,7 +420,7 @@ html.native .app.show-settings{min-height:478px}
     autoToggle.dataset.on = String(autoOn); settingsAuto.dataset.on = String(autoOn);
     autoToggle.setAttribute('aria-checked', String(autoOn)); settingsAuto.setAttribute('aria-checked', String(autoOn));
     autoToggle.disabled = s.mode !== 'drive' || voiceBusy;
-    autoToggle.title = s.mode === 'drive' ? 'Auto-approve ordinary low-risk clicks' : 'Auto is available in Drive mode';
+    autoToggle.title = s.mode === 'drive' ? 'Auto may approve a first ordinary low-risk click on each control' : 'Auto is available in Drive mode';
     var tw = s.mode === 'dry-run' ? 'Preview only · nothing is clicked or typed' : s.mode === 'ask' ? 'Gated actions stop for your OK' : autoOn ? 'Auto: routine clicks can proceed' : 'Every gated action waits for your OK';
     if (trustWords.textContent !== tw) trustWords.textContent = tw;
 
@@ -450,6 +452,10 @@ html.native .app.show-settings{min-height:478px}
     var note = s.note || '';
     noteEl.hidden = !note;
     noteEl.textContent = note;
+    var resultSource = $('resultSource');
+    var source = s.phase === 'done' ? (s.live ? 'Model-reported result — check your desktop.' : 'Preview summary — nothing was changed.') : '';
+    resultSource.hidden = !source;
+    resultSource.textContent = source;
 
     // Real approvals from Freefall's SafetyGate.
     var pending = s.phase === 'waiting' && s.pending ? s.pending : null;

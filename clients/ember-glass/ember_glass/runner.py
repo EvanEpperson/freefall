@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import sys
 import threading
 import time
 import uuid
@@ -19,51 +20,14 @@ from typing import Any, Callable
 
 log = logging.getLogger("ember_glass.runner")
 ROOT = Path(__file__).resolve().parents[3]
-import sys
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
+# The approval layer imports the fork's own safety gate, so set up src first.
+from .approval import EmberSafetyGate, click_target_identity, routine_click_allowed  # noqa: E402
+
 MODES = ("dry-run", "ask", "drive")
-# Ordinary clicks that Auto may approve. Typing, Return, shortcuts, drags,
-# sending messages, purchases and destructive actions never enter this set.
-ROUTINE_CLICK_VERBS = frozenset({"click", "double", "double_click"})
-# A second, deliberately blunt guard in case a low score slips through a bad
-# reading of the target. Ambiguous targets are never auto-approved.
-DANGEROUS_TARGET = re.compile(
-    r"\b(pay|buy|purchase|order|checkout|donate|transfer|send|submit|publish|post|"
-    r"delete|remove|erase|format|uninstall|wipe|reset|confirm|authorize|approve|"
-    r"sign|accept|agree|allow|install|update|upgrade|password|login|log\s*in|"
-    r"sign\s*in|sign\s*up|credential|invoice|bank|deposit|withdraw|trade|"
-    r"bid|sell|book|reserve|subscribe|check|accept|continue|proceed|run|execute)\b",
-    re.IGNORECASE,
-)
-
-
-def routine_click_allowed(cmd: Any, verdict: Any, *, auto: bool, mode: str) -> bool:
-    """Whether Auto may answer *yes* for this gate confirmation.
-
-    Only an ordinary click, in Drive mode with Auto enabled, that the real
-    Freefall gate scored below 0.35 and did not force. Missing risk is unknown,
-    not zero. Harmful or ambiguous labels always reach the person.
-    """
-    if not auto or mode != "drive":
-        return False
-    if getattr(cmd, "verb", "") not in ROUTINE_CLICK_VERBS:
-        return False
-    if getattr(verdict, "action", "") != "confirm" or getattr(verdict, "force", False):
-        return False
-    risk = getattr(verdict, "risk", None)
-    if not isinstance(risk, (int, float)) or isinstance(risk, bool) or not (0.0 <= float(risk) < 0.35):
-        return False
-    # Reasons contain words such as "runs"/"executes" only from the UI verb
-    # guard above; evaluate the target itself, not the gate's explanation.
-    target = " ".join(str(x or "") for x in (getattr(cmd, "raw", ""), getattr(verdict, "into", "")))
-    if DANGEROUS_TARGET.search(target):
-        return False
-    # A raw click line has coordinates and no semantics. Require the gate's
-    # explanation as well as its explicit low-risk score and no named danger.
-    reason = str(getattr(verdict, "reason", "") or "").strip()
-    return bool(reason)
+MAX_AUTO_CLICKS_PER_TASK = 6
 
 
 @dataclass
@@ -127,6 +91,28 @@ def friendly_step(raw: str) -> str:
     return (verb.replace("_", " ").title() + (": " + rest[:34] if rest else "")).strip()
 
 
+def click_question(cmd: Any, verdict: Any, fallback: str, code: str) -> tuple[str, str]:
+    """Show which named control is waiting, and why Auto did not release it."""
+    if getattr(verdict, "ember_click_review", False):
+        evidence = getattr(verdict, "ember_click_evidence", None) or ()
+        targets = [t for t in evidence if isinstance(t, dict)]
+        name = ""
+        if targets:
+            names = targets[-1].get("names")
+            if isinstance(names, (list, tuple)) and names and isinstance(names[0], str):
+                name = " ".join(names[0].split())[:60]
+        if name:
+            gesture = "Double-click" if cmd.verb in ("double", "double_click") else "Click"
+            fallback = f'{gesture} "{name}"'
+        if code == "repeat":
+            return fallback, "Auto already clicked this control in this task. Allow another only if you mean to repeat it."
+        if code == "budget":
+            return fallback, f"Auto reached its limit of {MAX_AUTO_CLICKS_PER_TASK} clicks for this task. Review the next one yourself."
+        if code == "unidentified":
+            return fallback, "Auto could not confirm which control this is. Your OK is needed."
+    return fallback, verdict.reason
+
+
 class EmberRunner:
     """Owns a dedicated asyncio loop; Qt talks to it through thread-safe calls."""
 
@@ -145,6 +131,8 @@ class EmberRunner:
         self._result_status = ""
         self._pending: dict[str, Any] | None = None
         self._confirm_entries: dict[str, tuple[asyncio.Future, Any, Any]] = {}
+        self._auto_click_targets: set[Any] = set()
+        self._auto_click_count = 0
         self._task: asyncio.Task | None = None
         self._brain: Any = None
         self._killswitch: Any = None
@@ -228,6 +216,31 @@ class EmberRunner:
         self._changed()
 
     # ----------------------------------------------------------------- one task
+    def _claim_auto_click(self, cmd: Any, verdict: Any) -> str:
+        """Allow one Auto click and return its code, or why it abstained.
+
+        Only called on the asyncio loop. A control Auto already clicked in this
+        task, and any click past the small task budget, goes back to the person
+        even when the basic policy looks routine.
+        """
+        if not routine_click_allowed(cmd, verdict, auto=self._auto, mode=self._mode):
+            return "" if getattr(verdict, "ember_click_review", False) else "policy"
+        identity = click_target_identity(verdict)
+        if identity is None:
+            return "unidentified"
+        if identity in self._auto_click_targets:
+            return "repeat"
+        if self._auto_click_count >= MAX_AUTO_CLICKS_PER_TASK:
+            return "budget"
+        self._auto_click_targets.add(identity)
+        self._auto_click_count += 1
+        verdict.ember_auto = True
+        log.info(
+            "auto approved routine click verb=%s risk=%s number=%s",
+            cmd.verb, getattr(verdict, "risk", None), self._auto_click_count,
+        )
+        return "approved"
+
     def start(self, text: str) -> bool:
         text = " ".join((text or "").split())
         if not text:
@@ -247,6 +260,8 @@ class EmberRunner:
             self._elapsed_ms = 0
             self._pending = None
             self._confirm_entries.clear()
+            self._auto_click_targets.clear()
+            self._auto_click_count = 0
         self._changed()
         self._future = self.submit(self._run(text))
         return True
@@ -320,7 +335,7 @@ class EmberRunner:
         from freefall.decide import get_decider
         from freefall.providers import get_provider
         from freefall.providers._http import aclose_all
-        from freefall.safety import KillSwitch, SafetyGate
+        from freefall.safety import KillSwitch
         from freefall.safety.gate import describe_command
         from freefall.tasks import TaskStore
         from freefall.telemetry import Telemetry
@@ -365,13 +380,17 @@ class EmberRunner:
             log.info("task started version=%s live=%s provider=%s input=%s capture=%s", __version__, live, cfg.provider, getattr(backend, "name", type(backend).__name__), display)
 
             async def confirm(cmd: Any, verdict: Any) -> bool:
-                # This callback is called by the real SafetyGate only after its
-                # own rules and risk scoring asked for confirmation.
+                # The real gate has already run its rules and risk scoring. This
+                # callback sees its own confirmations and Ember's click checkpoints.
                 described = describe_command(cmd)
-                if routine_click_allowed(cmd, verdict, auto=self._auto, mode=self._mode):
-                    log.info("auto approved routine click verb=%s risk=%s", cmd.verb, getattr(verdict, "risk", None))
-                    setattr(verdict, "ember_auto", True)
+                evidence = getattr(verdict, "ember_click_evidence", None) or ()
+                log.info("click checkpoint verb=%s risk=%s review=%s auto=%s targets=%s", cmd.verb, getattr(verdict, "risk", None), getattr(verdict, "ember_click_review", False), self._auto, len(evidence))
+                decision = self._claim_auto_click(cmd, verdict)
+                if decision == "approved":
                     return True
+                summary, reason = click_question(cmd, verdict, described, decision)
+                if decision in ("repeat", "budget", "unidentified"):
+                    log.info("auto withheld code=%s verb=%s approved_so_far=%s", decision, cmd.verb, self._auto_click_count)
                 cid = uuid.uuid4().hex[:10]
                 fut = loop.create_future()
                 self._confirm_entries[cid] = (fut, cmd, verdict)
@@ -379,7 +398,7 @@ class EmberRunner:
                     self._without_thinking()
                     self._steps.append({"label": friendly_step(cmd.raw), "status": "active", "meta": "working", "auto": False})
                     self._steps = self._steps[-7:]
-                    self._pending = {"id": cid, "summary": described, "reason": verdict.reason}
+                    self._pending = {"id": cid, "summary": summary, "reason": reason}
                     self._phase = "waiting"
                     self._note = ""
                 self._changed()
@@ -398,7 +417,7 @@ class EmberRunner:
                     log.info("user answer=%s verb=%s", "allow" if allowed else "deny", cmd.verb)
                 return bool(allowed)
 
-            gate = SafetyGate(
+            gate = EmberSafetyGate(
                 decider, threshold=cfg.risk_threshold, timeout_s=cfg.risk_timeout_s,
                 mode=cfg.risk_check, confirm=confirm, live=live, confirmations=True,
                 fast_path=cfg.risk_fast_path, profile=cfg.gate_profile,
@@ -554,8 +573,6 @@ class EmberRunner:
     def stop(self) -> None:
         if not self.busy:
             return
-        with self._lock:
-            ks = self._killswitch
         try:
             self._loop.call_soon_threadsafe(self._stop_on_loop)
         except RuntimeError:
@@ -595,9 +612,14 @@ class EmberRunner:
     def _auto_release_pending(self) -> None:
         if not self._auto or self._mode != "drive":
             return
-        for cid, (fut, cmd, verdict) in list(self._confirm_entries.items()):
-            if not fut.done() and routine_click_allowed(cmd, verdict, auto=True, mode="drive"):
-                log.info("auto released waiting routine click risk=%s", getattr(verdict, "risk", None))
-                setattr(verdict, "ember_auto", True)
+        for _cid, (fut, cmd, verdict) in list(self._confirm_entries.items()):
+            if fut.done():
+                continue
+            if routine_click_allowed(cmd, verdict, auto=True, mode="drive"):
+                outcome = self._claim_auto_click(cmd, verdict)
+                if outcome != "approved":
+                    log.info("auto withheld waiting click code=%s", outcome)
+                    continue
+                log.info("auto released waiting routine click number=%s", self._auto_click_count)
                 fut.set_result(True)
                 break

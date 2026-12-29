@@ -21,7 +21,7 @@ os.environ.setdefault("QT_ENABLE_HIGHDPI_SCALING", "1")
 if str(Path(__file__).resolve().parent.parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from PySide6.QtCore import QCoreApplication, QObject, QSize, QTimer, Qt, QUrl, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QObject, QTimer, Qt, QUrl, Signal, Slot
 from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap, QRadialGradient
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView

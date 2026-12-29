@@ -7,7 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from ember_glass.runner import EmberRunner, friendly_step, routine_click_allowed
+import ember_glass.runner as runner_module
+from ember_glass.runner import (
+    MAX_AUTO_CLICKS_PER_TASK, EmberRunner, click_question, friendly_step, routine_click_allowed,
+)
 
 
 def click(**overrides):
@@ -17,7 +20,11 @@ def click(**overrides):
 
 
 def verdict(**overrides):
-    values = dict(action="confirm", force=False, risk=0.12, reason="low-risk pointer action", into="Untitled - Notepad")
+    values = dict(
+        action="confirm", force=False, risk=0.12, reason="ordinary click — Ember Glass click check",
+        into="Untitled - Notepad", ember_click_review=True,
+        ember_click_evidence=(dict(role="button", names=("Paint blue",), dialog=""),),
+    )
     values.update(overrides)
     return SimpleNamespace(**values)
 
@@ -59,11 +66,51 @@ def test_low_numeric_risk_boundary(risk):
     assert allowed(v=verdict(risk=risk))
 
 
-def test_forced_or_unexplained_confirmation_stays_with_the_person():
+def test_forced_confirmation_stays_with_the_person():
     assert not allowed(v=verdict(force=True, risk=0.0))
-    assert not allowed(v=verdict(reason=""))
-    assert not allowed(v=verdict(reason="   "))
-    assert not allowed(v=verdict(reason=None))
+
+
+def test_auto_requires_the_gates_explanation_reason():
+    assert allowed(v=verdict(reason="the click only focuses the text area"))
+    for missing in ("", "   ", None):
+        assert not allowed(v=verdict(reason=missing))
+
+
+def test_upstream_confirmations_without_ember_review_are_never_auto_approved():
+    # E.g. an unreadable control: the real gate asked, so Ember must not answer.
+    assert not allowed(v=verdict(ember_click_review=False, risk=0.0, reason="target could not be read"))
+    assert not allowed(v=verdict(ember_click_review=False, risk=0.0))
+    assert not allowed(v=verdict(ember_click_review=None, risk=0.0))
+    assert not allowed(v=verdict(ember_click_evidence=None, risk=0.0))
+    assert not allowed(v=verdict(ember_click_evidence=(), risk=0.0))
+    assert not allowed(v=verdict(ember_click_evidence={"role": "button"}, risk=0.0))
+
+
+@pytest.mark.parametrize("role", ["button", "pushbutton", "link", "tab", "edit", "document"])
+def test_named_routine_control_can_use_auto(role):
+    assert allowed(v=verdict(ember_click_evidence=(dict(role=role, names=("Paint blue",), dialog=""),)))
+
+
+@pytest.mark.parametrize("role", ["", "unknown", "pane", "image", "checkbox", "radiobutton", "switch", "combobox", None])
+def test_unverified_or_non_routine_roles_stay_manual(role):
+    assert not allowed(v=verdict(ember_click_evidence=(dict(role=role, names=("Paint blue",), dialog=""),)))
+
+
+def test_every_reported_target_must_be_named_and_safe():
+    button = dict(role="button", names=("Paint blue",), dialog="")
+    assert allowed(v=verdict(ember_click_evidence=(button,)))
+    assert not allowed(v=verdict(ember_click_evidence=(button, dict(role="button", names=(), dialog=""))))
+    assert not allowed(v=verdict(ember_click_evidence=(button, dict(role="button", names=("   ",), dialog=""))))
+    assert not allowed(v=verdict(ember_click_evidence=(button, dict(role="pane", names=("Canvas",), dialog=""))))
+    assert not allowed(v=verdict(ember_click_evidence=(button, dict(role="button", names=("Send",), dialog=""))))
+    assert not allowed(v=verdict(ember_click_evidence=(button, dict(role="button", names=("Paint blue",), dialog="Delete this file?"))))
+    assert not allowed(v=verdict(ember_click_evidence=(button, "button Paint blue")))
+    assert not allowed(v=verdict(ember_click_evidence=(button, dict(role="button", names=(42,), dialog=""))))
+
+
+@pytest.mark.parametrize("name", ["Delete note", "Pay invoice", "Submit order", "Send email", "Install update", "Log in", "Allow access", "Reset password", "Run script", "Continue to checkout"])
+def test_dangerous_control_names_never_use_auto(name):
+    assert not allowed(v=verdict(ember_click_evidence=(dict(role="button", names=(name,), dialog=""),)))
 
 
 @pytest.mark.parametrize("word", ["pay", "Pay", "purchase", "checkout", "Send", "Delete", "submit", "continue", "Sign in", "password", "install", "RESET"])
@@ -173,7 +220,7 @@ def test_observe_builds_a_truthful_timeline_and_ignores_late_events(runner):
 
 def test_timeline_is_bounded(runner):
     runner.start("Many steps")
-    for i in range(20):
+    for _i in range(20):
         runner._observe({"type": "action", "verb": "press", "raw": "press a", "action": "allow"})
     assert len(runner.snapshot()["steps"]) == 7
 
@@ -206,3 +253,81 @@ def test_auto_can_release_a_waiting_routine_click_but_not_a_sensitive_one(runner
         runner._confirm_entries.clear()
         runner._phase = "done"
     asyncio.run_coroutine_threadsafe(wait_for_gesture(), runner._loop).result(timeout=5)
+
+
+def test_auto_approves_each_named_control_once_then_hands_repeat_to_person(runner):
+    runner.set_mode("drive")
+    runner.set_auto(True)
+    first = verdict()
+    assert runner._claim_auto_click(click(), first) == "approved"
+    assert first.ember_auto is True and runner._auto_click_count == 1
+    # The model can move the pointer or reword the raw command; the same app-
+    # reported role and names still count as the same control.
+    again = verdict()
+    assert runner._claim_auto_click(click(raw="click 900 500"), again) == "repeat"
+    assert not hasattr(again, "ember_auto") and runner._auto_click_count == 1
+    summary, reason = click_question(click(raw="click 900 500"), again, "Click at 900, 500", "repeat")
+    assert summary == 'Click "Paint blue"'
+    assert "already clicked this control" in reason and "repeat" in reason
+    # A different routine control is still eligible for its own first click.
+    other = verdict(ember_click_evidence=(dict(role="button", names=("Next page",), dialog=""),))
+    assert runner._claim_auto_click(click(), other) == "approved"
+    assert other.ember_auto is True and runner._auto_click_count == 2
+
+
+def test_auto_task_budget_is_small_and_fails_closed(runner):
+    runner.set_mode("drive")
+    runner.set_auto(True)
+    for index in range(MAX_AUTO_CLICKS_PER_TASK):
+        v = verdict(ember_click_evidence=(dict(role="button", names=(f"Tool {index}",), dialog=""),))
+        assert runner._claim_auto_click(click(), v) == "approved"
+    stopped = verdict(ember_click_evidence=(dict(role="button", names=("One more tool",), dialog=""),))
+    assert runner._claim_auto_click(click(), stopped) == "budget"
+    assert not hasattr(stopped, "ember_auto") and runner._auto_click_count == MAX_AUTO_CLICKS_PER_TASK
+    summary, reason = click_question(click(), stopped, "Click at 812, 420", "budget")
+    assert summary == 'Click "One more tool"'
+    assert str(MAX_AUTO_CLICKS_PER_TASK) in reason and "limit" in reason
+    assert MAX_AUTO_CLICKS_PER_TASK <= 6
+
+
+def test_auto_abstains_if_control_identity_is_not_available(runner, monkeypatch):
+    runner.set_mode("drive")
+    runner.set_auto(True)
+    monkeypatch.setattr(runner_module, "click_target_identity", lambda _v: None)
+    v = verdict()
+    assert runner._claim_auto_click(click(), v) == "unidentified"
+    assert not hasattr(v, "ember_auto") and runner._auto_click_count == 0
+    _, reason = click_question(click(), v, "Click at 812, 420", "unidentified")
+    assert "could not confirm which control" in reason
+
+
+def test_new_task_resets_auto_repeat_and_budget_tracking(runner):
+    runner.set_mode("drive")
+    runner.set_auto(True)
+    assert runner._claim_auto_click(click(), verdict()) == "approved"
+    runner._phase = "done"
+    assert runner.start("A fresh request")
+    assert runner._auto_click_targets == set() and runner._auto_click_count == 0
+    fresh = verdict()
+    assert runner._claim_auto_click(click(), fresh) == "approved"
+    assert fresh.ember_auto is True and runner._auto_click_count == 1
+
+
+def test_auto_release_never_overrides_repeat_guard(runner):
+    async def try_release():
+        loop = asyncio.get_running_loop()
+        runner._mode = "drive"
+        runner._auto = True
+        runner._phase = "waiting"
+        assert runner._claim_auto_click(click(), verdict()) == "approved"
+        fut = loop.create_future()
+        repeated = verdict()
+        runner._confirm_entries["repeat"] = (fut, click(raw="click 900 500"), repeated)
+        runner._pending = {"id": "repeat", "summary": 'Click "Paint blue"', "reason": "waiting"}
+        runner._auto_release_pending()
+        assert not fut.done() and not hasattr(repeated, "ember_auto")
+        assert runner._auto_click_count == 1
+        runner._confirm_entries.clear()
+        runner._pending = None
+        runner._phase = "done"
+    asyncio.run_coroutine_threadsafe(try_release(), runner._loop).result(timeout=5)
