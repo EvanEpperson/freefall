@@ -2570,6 +2570,7 @@ class Brain:
         killswitch: KillSwitch | None = None,
         config: BrainConfig | None = None,
         printer: Printer | Callable[[str], None] | None = None,
+        observer: Callable[[dict[str, Any]], None] | None = None,
         cursor: Callable[[], tuple[float, float]] | None = None,
         ax_chain: Callable[[float, float], list] | None = None,
         user_idle: Callable[[], float] | None = None,
@@ -2731,6 +2732,9 @@ class Brain:
         self.killswitch = killswitch or executor.killswitch
         self.cfg = config or BrainConfig()
         self.print = printer or Printer(clock)
+        # Optional in-process progress listener for front ends (Ember Glass).
+        # It receives small structured facts, never screenshots or typed text.
+        self.observer = observer
         self.cursor = cursor
         self.ax_chain = ax_chain
         self.user_idle = user_idle
@@ -3050,6 +3054,11 @@ class Brain:
     def _log(self, type_: str, **fields) -> None:
         if self.telemetry:
             self.telemetry.event(type_, **fields)
+        if self.observer is not None and type_ in ("turn", "interrupt", "provider_error"):
+            try:
+                self.observer({"type": type_, "turn": fields.get("turn"), "reason": str(fields.get("reason") or fields.get("error") or "")[:240]})
+            except Exception:
+                pass
 
     async def model_called(self, *, turn: int, timing, images: int) -> None:
         """One planner request is over (its lines dispatched). The server's
@@ -7986,6 +7995,16 @@ class Brain:
         self._finish_timing(timing)
 
     def _report(self, cmd: Command, events: list[OSEvent], verdict: Verdict, timing: ActionTiming) -> None:
+        if self.observer is not None:
+            try:
+                self.observer({
+                    "type": "action", "verb": cmd.verb, "raw": cmd.raw,
+                    "action": verdict.action, "risk": verdict.risk, "reason": verdict.reason,
+                    "into": verdict.into, "confirmed": bool(getattr(verdict, "confirmed", False)),
+                    "auto": bool(getattr(verdict, "ember_auto", False)),
+                })
+            except Exception:
+                pass
         gate = verdict.action
         if verdict.risk is not None:
             gate += f" risk={verdict.risk:.2f} ({verdict.backend}, {verdict.decision_ms:.0f} ms)"
